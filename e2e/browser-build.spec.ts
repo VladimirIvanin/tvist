@@ -832,6 +832,11 @@ test('video distinguishes short clicks from a temporary hold during manual playb
 
   await root.evaluate(async (element) => {
     const slider = (element as HTMLElement & { tvistInstance: Tvist }).tvistInstance;
+    let holdCount = 0;
+    slider.on('longPressStart', () => {
+      holdCount++;
+      element.setAttribute('data-hold-count', String(holdCount));
+    });
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d')!;
     const video = document.createElement('video');
@@ -843,21 +848,30 @@ test('video distinguishes short clicks from a temporary hold during manual playb
   });
 
   const video = root.locator('video');
-  await video.click({ delay: 120 });
+  let holdCount = 0;
+  async function startVideoHold() {
+    await video.hover();
+    await page.mouse.down();
+    holdCount++;
+    await expect(root).toHaveAttribute('data-hold-count', String(holdCount));
+  }
+
+  await video.click();
   await expect(video).toHaveJSProperty('paused', false);
 
   await root.evaluate((element) => {
     const slider = (element as HTMLElement & { tvistInstance: Tvist }).tvistInstance;
     slider.updateOptions({ video: { autoplay: false, pauseOnClick: true } });
   });
-  await page.mouse.down();
+  await startVideoHold();
   await expect(video).toHaveJSProperty('paused', true);
   await page.mouse.up();
   await expect(video).toHaveJSProperty('paused', false);
 
   await video.click();
   await expect(video).toHaveJSProperty('paused', true);
-  await video.click({ delay: 500 });
+  await startVideoHold();
+  await page.mouse.up();
   await expect(video).toHaveJSProperty('paused', true);
   await video.click();
   await expect(video).toHaveJSProperty('paused', false);
@@ -866,6 +880,8 @@ test('video distinguishes short clicks from a temporary hold during manual playb
     const slider = (element as HTMLElement & { tvistInstance: Tvist }).tvistInstance;
     slider.updateOptions({ video: { autoplay: false, pauseOnHold: false, pauseOnClick: true } });
   });
-  await video.click({ delay: 500 });
+  await startVideoHold();
+  await expect(video).toHaveJSProperty('paused', false);
+  await page.mouse.up();
   await expect(video).toHaveJSProperty('paused', false);
 });

@@ -5,36 +5,32 @@ import { getRuntime } from '../../src/core/runtime'
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { Tvist } from '../../src/core/Tvist'
+import { createSliderFixture, type SliderFixture } from '../fixtures'
 import '../../src/modules/visibility'
 import '../../src/modules/autoplay'
 import '../../src/modules/marquee'
 import '../../src/modules/pagination'
 
 describe('VisibilityModule', () => {
+  let fixture: SliderFixture
   let root: HTMLElement
   let slider: Tvist | null = null
 
   beforeEach(() => {
-    // Создаём DOM структуру
-    root = document.createElement('div')
-    root.className = 'tvist-v1'
-    root.innerHTML = `
-      <div class="tvist-v1__track">
-        <div class="tvist-v1__container">
-          <div class="tvist-v1__slide">Slide 1</div>
-          <div class="tvist-v1__slide">Slide 2</div>
-          <div class="tvist-v1__slide">Slide 3</div>
-        </div>
-      </div>
-    `
-    document.body.appendChild(root)
+    fixture = createSliderFixture({ slidesCount: 3, width: 800 })
+    root = fixture.root
   })
 
   afterEach(() => {
     slider?.destroy()
     slider = null
-    document.body.innerHTML = ''
+    fixture.cleanup()
+    vi.useRealTimers()
   })
+
+  async function waitForVisibility(visible: boolean) {
+    await vi.waitFor(() => expect(slider?.visibility?.isVisible()).toBe(visible), { timeout: 2000 })
+  }
 
   describe('Базовая функциональность', () => {
     it('должен создаваться с visibility: true', () => {
@@ -86,16 +82,8 @@ describe('VisibilityModule', () => {
         visibility: true,
       })
 
-      const visibilityModule = getRuntime(slider).modules.get('visibility') as any
-      const api = visibilityModule?.getVisibility()
-
-      // Скрываем слайдер
       root.style.display = 'none'
-
-      // Ждём проверки CSS (интервал 500ms)
-      await new Promise(resolve => setTimeout(resolve, 600))
-
-      expect(api.isVisible()).toBe(false)
+      await waitForVisibility(false)
     })
 
     it('должен определять слайдер как скрытый при visibility: hidden', async () => {
@@ -103,16 +91,8 @@ describe('VisibilityModule', () => {
         visibility: true,
       })
 
-      const visibilityModule = getRuntime(slider).modules.get('visibility') as any
-      const api = visibilityModule?.getVisibility()
-
-      // Скрываем слайдер
       root.style.visibility = 'hidden'
-
-      // Ждём проверки CSS (интервал 500ms)
-      await new Promise(resolve => setTimeout(resolve, 600))
-
-      expect(api.isVisible()).toBe(false)
+      await waitForVisibility(false)
     })
 
     it('должен определять слайдер как скрытый если родитель имеет display: none', async () => {
@@ -124,16 +104,8 @@ describe('VisibilityModule', () => {
         visibility: true,
       })
 
-      const visibilityModule = getRuntime(slider).modules.get('visibility') as any
-      const api = visibilityModule?.getVisibility()
-
-      // Скрываем родителя
       parent.style.display = 'none'
-
-      // Ждём проверки CSS (интервал 500ms)
-      await new Promise(resolve => setTimeout(resolve, 600))
-
-      expect(api.isVisible()).toBe(false)
+      await waitForVisibility(false)
     })
 
     it('должен возобновлять видимость при снятии display: none', async () => {
@@ -141,18 +113,11 @@ describe('VisibilityModule', () => {
         visibility: true,
       })
 
-      const visibilityModule = getRuntime(slider).modules.get('visibility') as any
-      const api = visibilityModule?.getVisibility()
-
-      // Скрываем слайдер
       root.style.display = 'none'
-      await new Promise(resolve => setTimeout(resolve, 600))
-      expect(api.isVisible()).toBe(false)
+      await waitForVisibility(false)
 
-      // Показываем слайдер
       root.style.display = 'block'
-      await new Promise(resolve => setTimeout(resolve, 600))
-      expect(api.isVisible()).toBe(true)
+      await waitForVisibility(true)
     })
   })
 
@@ -170,7 +135,7 @@ describe('VisibilityModule', () => {
 
       // Скрываем слайдер
       root.style.display = 'none'
-      await new Promise(resolve => setTimeout(resolve, 600))
+      await waitForVisibility(false)
 
       expect(autoplay.isPaused()).toBe(true)
     })
@@ -210,7 +175,7 @@ describe('VisibilityModule', () => {
 
       // Скрываем слайдер
       root.style.display = 'none'
-      await new Promise(resolve => setTimeout(resolve, 600))
+      await waitForVisibility(false)
 
       // Autoplay должен продолжать работать
       expect(autoplay.isRunning()).toBe(true)
@@ -231,7 +196,7 @@ describe('VisibilityModule', () => {
 
       // Скрываем слайдер
       root.style.display = 'none'
-      await new Promise(resolve => setTimeout(resolve, 600))
+      await waitForVisibility(false)
 
       // Marquee должен быть остановлен (не запущен и не на паузе)
       expect(marquee.isRunning()).toBe(false)
@@ -249,12 +214,12 @@ describe('VisibilityModule', () => {
 
       // Скрываем слайдер
       root.style.display = 'none'
-      await new Promise(resolve => setTimeout(resolve, 600))
+      await waitForVisibility(false)
       expect(marquee.isRunning()).toBe(false)
 
       // Показываем слайдер
       root.style.display = 'block'
-      await new Promise(resolve => setTimeout(resolve, 600))
+      await waitForVisibility(true)
 
       // Marquee должен быть снова запущен
       expect(marquee.isRunning()).toBe(true)
@@ -273,50 +238,34 @@ describe('VisibilityModule', () => {
 
       // Скрываем слайдер
       root.style.display = 'none'
-      await new Promise(resolve => setTimeout(resolve, 600))
+      await waitForVisibility(false)
 
       // Marquee должен продолжать работать
       expect(marquee.isRunning()).toBe(true)
     })
 
-    it('НЕ должен изменять transform значительно когда marquee скрыт', async () => {
+    it('должен замораживать позицию marquee при скрытии и продолжать движение при показе', () => {
+      vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] })
       slider = new Tvist(root, {
         marquee: { speed: 100, direction: 'left' },
         visibility: true,
       })
 
-      // Запоминаем начальный transform
-      const getTransformX = () => {
-        const transform = slider.container.style.transform
-        const match = transform.match(/translate3d\((-?[\d.]+)px/)
-        return match ? parseFloat(match[1]) : 0
-      }
+      const { container } = slider
+      const initialTransform = container.style.transform
+      vi.advanceTimersByTime(160)
+      const transformBeforeHide = container.style.transform
+      expect(transformBeforeHide).not.toBe(initialTransform)
 
-      const initialX = getTransformX()
-
-      // Скрываем слайдер
       root.style.display = 'none'
-      await new Promise(resolve => setTimeout(resolve, 600))
+      expect(slider.visibility?.check()).toBe(false)
+      vi.advanceTimersByTime(160)
+      expect(container.style.transform).toBe(transformBeforeHide)
 
-      // Ждём достаточно времени
-      await new Promise(resolve => setTimeout(resolve, 1000))
-
-      // Transform НЕ должен измениться значительно (допускаем до 1px из-за задержки MutationObserver)
-      const xAfterHidden = getTransformX()
-      const diffWhileHidden = Math.abs(xAfterHidden - initialX)
-      expect(diffWhileHidden).toBeLessThan(1)
-
-      // Показываем слайдер
       root.style.display = 'block'
-      await new Promise(resolve => setTimeout(resolve, 600))
-
-      // Ждём, пока marquee изменит transform (увеличено время для стабильности)
-      await new Promise(resolve => setTimeout(resolve, 1500))
-
-      // Теперь transform должен измениться значительно (marquee работает)
-      const xAfterVisible = getTransformX()
-      const diffWhileVisible = Math.abs(xAfterVisible - xAfterHidden)
-      expect(diffWhileVisible).toBeGreaterThan(5) // Уменьшен порог для стабильности
+      expect(slider.visibility?.check()).toBe(true)
+      vi.advanceTimersByTime(160)
+      expect(container.style.transform).not.toBe(transformBeforeHide)
     })
   })
 
@@ -333,9 +282,7 @@ describe('VisibilityModule', () => {
 
       // Скрываем слайдер
       root.style.display = 'none'
-      await new Promise(resolve => setTimeout(resolve, 600))
-
-      expect(onHidden).toHaveBeenCalled()
+      await vi.waitFor(() => expect(onHidden).toHaveBeenCalledTimes(1), { timeout: 2000 })
     })
 
     it('должен эмитить sliderVisible при появлении', async () => {
@@ -350,13 +297,11 @@ describe('VisibilityModule', () => {
 
       // Скрываем слайдер
       root.style.display = 'none'
-      await new Promise(resolve => setTimeout(resolve, 600))
+      await waitForVisibility(false)
 
       // Показываем слайдер
       root.style.display = 'block'
-      await new Promise(resolve => setTimeout(resolve, 600))
-
-      expect(onVisible).toHaveBeenCalled()
+      await vi.waitFor(() => expect(onVisible).toHaveBeenCalledTimes(1), { timeout: 2000 })
     })
   })
 
