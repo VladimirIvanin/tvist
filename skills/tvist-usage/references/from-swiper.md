@@ -77,3 +77,5 @@ slider.on('slideChangeTransitionEnd', renderPosition);
 Значения показаны для целых CSS-пикселей. `min-width: 768px` и `max-width: 767px` дают разные результаты между 767 и 768 px. Если точная граница существенна, воспроизведи исходный `matchMedia('(min-width: 768px)')` и обновляй пару `perPage` и `gap` через `updateOptions()` при изменении результата запроса.
 
 Инициализируй счётчик через `realIndex`. В `slideChangeEnd` используй индекс из аргумента. После последней карточки счётчик снова покажет 1, даже если DOM-порядок слайдов изменился.
+
+[Swiper API](https://swiperjs.com/swiper-api)

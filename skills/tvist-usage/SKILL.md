@@ -10,6 +10,14 @@ description: Подключает и настраивает слайдер Tvist
 Сохраняй прямую вложенность `root → track → container → slide`. Стрелки, пагинацию и счётчик можно разместить рядом с треком. Передавай элементы управления из корня конкретного экземпляра, чтобы несколько слайдеров на странице работали независимо.
 
 ```html
+<style>
+  #gallery .tvist-v1__pagination {
+    position: static;
+    transform: none;
+    margin-block: 0.5rem;
+    --tvist-v1-bullet-active-color: #222;
+  }
+</style>
 <section id="gallery" class="tvist-v1" aria-label="Галерея">
   <div class="tvist-v1__track">
     <div class="tvist-v1__container">
@@ -23,7 +31,7 @@ description: Подключает и настраивает слайдер Tvist
   </div>
   <button type="button" class="js-prev" aria-label="Предыдущий слайд">←</button>
   <button type="button" class="js-next" aria-label="Следующий слайд">→</button>
-  <div class="js-pagination"></div>
+  <div class="tvist-v1__pagination js-pagination"></div>
   <output class="js-position"></output>
 </section>
 ```
