@@ -82,7 +82,7 @@ export interface TvistRuntime {
   readonly __tvistInternal_options: Tvist['options'];
   __tvistInternal_next: Tvist['next'];
   __tvistInternal_prev: Tvist['prev'];
-  __tvistInternal_stepFromArrow(sign: 1 | -1, repeat: () => void): void;
+  __tvistInternal_stepFromArrow(sign: 1 | -1, step: () => void): void;
   __tvistInternal_scrollTo: Tvist['scrollTo'];
   __tvistInternal_update: Tvist['update'];
   __tvistInternal_updateOptions: Tvist['updateOptions'];
@@ -392,18 +392,19 @@ export function createTvistRuntime(
       ? performance.now()
       : Date.now();
   }
-  function local_navByStep(sign: 1 | -1, repeatArrowStep?: () => void): Tvist {
+  function local_navByStep(sign: 1 | -1, arrowStep?: () => void): Tvist {
     if (!local__isEnabled || !local__isVisible) return slider;
 
-    if (loopEnabled(local_options.loop) && local_engine.__tvistInternal_animator.isAnimating()) {
-      if (repeatArrowStep) {
-        if (local_engine.__tvistInternal_deferScrollStep(sign, repeatArrowStep)) return slider;
-      } else {
-        // Повторный шаг может переставить слайды до того, как трек достигнет цели.
-        const movement =
-          local_engine.__tvistInternal_target.get() - local_engine.__tvistInternal_location.get();
-        if (movement * sign <= 0) return slider;
-      }
+    if (arrowStep) {
+      if (local_engine.__tvistInternal_deferScrollStep(arrowStep)) return slider;
+    } else if (
+      loopEnabled(local_options.loop) &&
+      local_engine.__tvistInternal_animator.isAnimating()
+    ) {
+      // Повторный шаг может переставить слайды до того, как трек достигнет цели.
+      const movement =
+        local_engine.__tvistInternal_target.get() - local_engine.__tvistInternal_location.get();
+      if (movement * sign <= 0) return slider;
     }
 
     const throttleMs = local_options.navThrottleMs ?? 0;

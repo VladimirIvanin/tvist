@@ -88,7 +88,7 @@ export interface Engine {
   __tvistInternal_ensureTransitionUpdates(): void;
 
   __tvistInternal_scrollBy(delta: number, afterDragSnap?: boolean): void;
-  __tvistInternal_deferScrollStep(sign: 1 | -1, step: () => void): boolean;
+  __tvistInternal_deferScrollStep(step: () => void): boolean;
   /**
    * Применяет transform к контейнеру.
    * Мемоизирует последнюю применённую позицию: если округлённое значение не

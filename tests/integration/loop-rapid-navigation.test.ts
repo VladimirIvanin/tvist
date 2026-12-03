@@ -75,7 +75,7 @@ describe('Loop rapid navigation', () => {
     }
   )
 
-  it('changes direction immediately and clears the deferred step', async () => {
+  it('finishes the transition before following the latest arrow direction', async () => {
     const ended = vi.fn()
     slider.on('transitionEnd', ended)
 
@@ -84,10 +84,12 @@ describe('Loop rapid navigation', () => {
     prev.click()
     next.click()
 
+    expect(slider.realIndex).toBe(2)
+    await vi.advanceTimersByTimeAsync(240)
+    expect(ended.mock.calls).toEqual([[2]])
     expect(slider.realIndex).toBe(0)
-    await vi.advanceTimersByTimeAsync(600)
-    expect(ended.mock.calls).toEqual([[0]])
-    expect(slider.realIndex).toBe(0)
+    await vi.advanceTimersByTimeAsync(300)
+    expect(ended.mock.calls).toEqual([[2], [0]])
     expect(getRuntime(slider).engine.animator.isAnimating()).toBe(false)
     expect(getRuntime(slider).engine.location.get()).toBe(getRuntime(slider).engine.target.get())
   })
@@ -182,13 +184,13 @@ describe('Loop rapid navigation', () => {
     }
   )
 
-  it('reverses immediately even after the track has reached its target', async () => {
+  it('defers a direction change until completion even after the track has reached its target', async () => {
     next.click()
     const clock = vi.spyOn(performance, 'now').mockReturnValue(300)
     next.click()
     prev.click()
 
-    expect(slider.realIndex).toBe(0)
+    expect(slider.realIndex).toBe(1)
     clock.mockRestore()
     await vi.advanceTimersByTimeAsync(600)
     expect(slider.realIndex).toBe(0)
@@ -220,13 +222,55 @@ describe('Loop rapid navigation', () => {
     expect(getRuntime(slider).engine.animator.isAnimating()).toBe(false)
   })
 
-  it('allows repeated steps during transitions without loop', async () => {
+  it('defers repeated arrow clicks during transitions without loop', async () => {
     slider.updateOptions({ loop: false })
+    const ended = vi.fn()
+    slider.on('transitionEnd', ended)
+
     next.click()
     await vi.advanceTimersByTimeAsync(20)
     next.click()
+
+    expect(slider.realIndex).toBe(1)
+    await vi.advanceTimersByTimeAsync(280)
+    expect(ended.mock.calls).toEqual([[1]])
     expect(slider.realIndex).toBe(2)
     await vi.advanceTimersByTimeAsync(300)
+    expect(ended.mock.calls).toEqual([[1], [2]])
     expect(getRuntime(slider).engine.animator.isAnimating()).toBe(false)
+  })
+
+  it('does not interrupt a transition on a press inside a custom arrow', async () => {
+    slider.destroy()
+    prev.className = 'promo-slider__arrow-prev'
+    next.className = 'promo-slider__arrow-next'
+    const icon = document.createElement('span')
+    next.appendChild(icon)
+    slider = new Tvist(fixture.root, {
+      loop: { enabled: false, withClones: true },
+      arrows: { prev, next },
+      center: true,
+      peek: 150,
+      gap: 80,
+      speed: 300,
+    })
+    const ended = vi.fn()
+    slider.on('transitionEnd', ended)
+
+    next.click()
+    await vi.advanceTimersByTimeAsync(60)
+    const animator = getRuntime(slider).engine.animator
+    const stop = vi.spyOn(animator, 'stop')
+
+    icon.dispatchEvent(createMouseEvent('mousedown', { clientX: 100, clientY: 100 }))
+    expect(animator.isAnimating()).toBe(true)
+    icon.dispatchEvent(createMouseEvent('mouseup', { clientX: 100, clientY: 100 }))
+    icon.click()
+    expect(stop).not.toHaveBeenCalled()
+    expect(slider.realIndex).toBe(1)
+
+    await vi.advanceTimersByTimeAsync(540)
+    expect(ended.mock.calls).toEqual([[1], [2]])
+    expect(animator.isAnimating()).toBe(false)
   })
 })

@@ -71,7 +71,7 @@ export interface Motion {
   __tvistInternal_scrollTo: (index: number, instant?: boolean, afterDragSnap?: boolean) => void;
   __tvistInternal_ensureTransitionUpdates: () => void;
   __tvistInternal_scrollBy: (delta: number, afterDragSnap?: boolean) => void;
-  __tvistInternal_deferScrollStep: (sign: 1 | -1, step: () => void) => boolean;
+  __tvistInternal_deferScrollStep: (step: () => void) => boolean;
   __tvistInternal_cssTransitionActive: boolean;
   __tvistInternal_cancelTransition: () => void;
 }
@@ -87,17 +87,17 @@ export function createMotion(deps: MotionContext): Motion {
 
   let local_transitionToken = 0;
 
-  let local_activeTransition: { sign: 1 | -1; deferredStep?: () => void } | undefined;
+  let local_deferredStep: (() => void) | undefined;
 
-  function local_deferScrollStep(sign: 1 | -1, step: () => void): boolean {
-    if (local_activeTransition?.sign !== sign) return false;
+  function local_deferScrollStep(step: () => void): boolean {
+    if (!deps.__tvistInternal_animator.isAnimating()) return false;
 
-    local_activeTransition.deferredStep = step;
+    local_deferredStep = step;
     return true;
   }
 
   function local_cancelTransition(): void {
-    local_activeTransition = undefined;
+    local_deferredStep = undefined;
     local_stopCssTransition();
   }
 
@@ -298,8 +298,8 @@ export function createMotion(deps: MotionContext): Motion {
 
       // Обработчик события мог запустить новый переход со своим отложенным шагом.
       if (token !== local_transitionToken) return;
-      const deferredStep = local_activeTransition?.deferredStep;
-      local_activeTransition = undefined;
+      const deferredStep = local_deferredStep;
+      local_deferredStep = undefined;
       deferredStep?.();
     };
     if (needsAnimation && duration > 0) {
@@ -326,7 +326,6 @@ export function createMotion(deps: MotionContext): Motion {
           easingFn
         );
       }
-      local_activeTransition = { sign: targetPosition < currentLocation ? 1 : -1 };
     } else {
       if (needsAnimation) {
         deps.__tvistInternal_location.set(targetPosition);

@@ -27,6 +27,8 @@ export interface NavigationModule extends Component {
   destroy(): void;
 
   shouldBeActive(): boolean;
+
+  __tvistInternal_containsArrow(target: Element): boolean;
   /**
    * Хук при обновлении
    */
@@ -89,6 +91,12 @@ export function createNavigationModule(tvist: Tvist, options: TvistOptions): Nav
   function local_shouldBeActive(): boolean {
     const { arrows } = options;
     return !!arrows;
+  }
+
+  function local_containsArrow(target: Element): boolean {
+    return (
+      local_prevButton?.contains(target) === true || local_nextButton?.contains(target) === true
+    );
   }
   /**
    * Поиск или создание стрелок
@@ -386,6 +394,7 @@ export function createNavigationModule(tvist: Tvist, options: TvistOptions): Nav
       }
     },
     shouldBeActive: local_shouldBeActive,
+    __tvistInternal_containsArrow: local_containsArrow,
     onUpdate: local_onUpdate,
   };
 

@@ -19,6 +19,7 @@ import {
 } from '../../core/constants';
 import type { TvistRuntime as Tvist } from '../../core/runtime';
 import type { MarqueeModule } from '../marquee/MarqueeModule';
+import type { NavigationModule } from '../navigation/NavigationModule';
 import type { TvistOptions, TvistLongPressDomEventDetail } from '../../core/types';
 
 const RUBBERBAND_FRICTION = 5;
@@ -889,6 +890,9 @@ export function createDragModule(tvist: Tvist, options: TvistOptions): DragModul
 
   function local_isInteractionControl(element: HTMLElement): boolean {
     if (element.closest(SLIDER_CONTROL_SELECTOR) || element.closest('video[controls]')) return true;
+
+    const navigation = tvist.__tvistInternal_getModule<NavigationModule>('navigation');
+    if (navigation?.__tvistInternal_containsArrow(element)) return true;
 
     const focusableSelectors = options.focusableElements ?? 'input, textarea, select, [tabindex]';
     return element.matches(focusableSelectors);
