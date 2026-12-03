@@ -418,7 +418,7 @@ for (const direction of ['prev', 'next'] as const) {
         await new Promise((resolve) => setTimeout(resolve, 20));
       }
       const completedDuringClicks = completed;
-      await new Promise((resolve) => setTimeout(resolve, 400));
+      await new Promise((resolve) => setTimeout(resolve, 650));
       return {
         completedDuringClicks,
         uncovered,

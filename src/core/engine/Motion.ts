@@ -47,8 +47,9 @@ export interface Motion {
   __tvistInternal_scrollTo: (index: number, instant?: boolean, afterDragSnap?: boolean) => void;
   __tvistInternal_ensureTransitionUpdates: () => void;
   __tvistInternal_scrollBy: (delta: number, afterDragSnap?: boolean) => void;
+  __tvistInternal_deferScrollStep: (sign: 1 | -1, step: () => void) => boolean;
   __tvistInternal_cssTransitionActive: boolean;
-  __tvistInternal_stopCssTransition: (freeze?: boolean) => void;
+  __tvistInternal_cancelTransition: () => void;
 }
 export function createMotion(deps: MotionContext): Motion {
   /** Последняя позиция, записанная в style.transform (после roundLengths). */
@@ -61,6 +62,20 @@ export function createMotion(deps: MotionContext): Motion {
   let local_transitionTimer: number | null = null;
 
   let local_transitionToken = 0;
+
+  let local_activeTransition: { sign: 1 | -1; deferredStep?: () => void } | undefined;
+
+  function local_deferScrollStep(sign: 1 | -1, step: () => void): boolean {
+    if (local_activeTransition?.sign !== sign) return false;
+
+    local_activeTransition.deferredStep = step;
+    return true;
+  }
+
+  function local_cancelTransition(): void {
+    local_activeTransition = undefined;
+    local_stopCssTransition();
+  }
 
   /**
    * Переход к слайду
@@ -257,6 +272,12 @@ export function createMotion(deps: MotionContext): Motion {
         });
         local_emitReachEdge(ctx, endIndex);
       }
+
+      // Обработчик события мог запустить новый переход со своим отложенным шагом.
+      if (token !== local_transitionToken) return;
+      const deferredStep = local_activeTransition?.deferredStep;
+      local_activeTransition = undefined;
+      deferredStep?.();
     };
     if (needsAnimation && duration > 0) {
       if ((deps.__tvistInternal_options.effect ?? 'slide') === 'slide') {
@@ -282,6 +303,7 @@ export function createMotion(deps: MotionContext): Motion {
           easingFn
         );
       }
+      local_activeTransition = { sign: targetPosition < currentLocation ? 1 : -1 };
     } else {
       if (needsAnimation) {
         deps.__tvistInternal_location.set(targetPosition);
@@ -515,13 +537,14 @@ export function createMotion(deps: MotionContext): Motion {
     __tvistInternal_scrollTo: local_scrollTo,
     __tvistInternal_ensureTransitionUpdates: local_ensureTransitionUpdates,
     __tvistInternal_scrollBy: local_scrollBy,
+    __tvistInternal_deferScrollStep: local_deferScrollStep,
     get __tvistInternal_cssTransitionActive() {
       return local_cssTransitionActive;
     },
     set __tvistInternal_cssTransitionActive(value) {
       local_cssTransitionActive = value;
     },
-    __tvistInternal_stopCssTransition: local_stopCssTransition,
+    __tvistInternal_cancelTransition: local_cancelTransition,
   };
   return component;
 }

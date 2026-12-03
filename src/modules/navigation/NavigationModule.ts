@@ -231,15 +231,15 @@ export function createNavigationModule(tvist: Tvist, options: TvistOptions): Nav
    * Клик на prev
    */
   function local_onPrevClick(): void {
-    if (local_isArrowDisabled(local_prevButton)) return;
-    tvist.__tvistInternal_prev();
+    if (!local_prevButton || local_isArrowDisabled(local_prevButton)) return;
+    tvist.__tvistInternal_stepFromArrow(-1, local_onPrevClick);
   }
   /**
    * Клик на next
    */
   function local_onNextClick(): void {
-    if (local_isArrowDisabled(local_nextButton)) return;
-    tvist.__tvistInternal_next();
+    if (!local_nextButton || local_isArrowDisabled(local_nextButton)) return;
+    tvist.__tvistInternal_stepFromArrow(1, local_onNextClick);
   }
   /**
    * Вычисляет количество страниц с учетом perPage и slidesPerGroup

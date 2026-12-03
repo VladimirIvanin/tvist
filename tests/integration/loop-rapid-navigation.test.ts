@@ -46,7 +46,6 @@ describe('Loop rapid navigation', () => {
     async (direction) => {
       fixture.root.dispatchEvent(new MouseEvent('mouseenter'))
       const button = direction === 'prev' ? prev : next
-      const sign = direction === 'prev' ? -1 : 1
       const ended = vi.fn()
       slider.on('transitionEnd', ended)
 
@@ -58,10 +57,10 @@ describe('Loop rapid navigation', () => {
         await vi.advanceTimersByTimeAsync(20)
       }
 
-      // Continuous clicking must let transitions finish, rather than restart each time.
       expect(ended).toHaveBeenCalled()
-      expect(slider.realIndex).toBe(((sign * 4) % 3 + 3) % 3)
-      await vi.advanceTimersByTimeAsync(300)
+      await vi.advanceTimersByTimeAsync(600)
+      const expectedIndices = direction === 'prev' ? [2, 1, 0, 2, 1] : [1, 2, 0, 1, 2]
+      expect(ended.mock.calls.map(([index]) => index)).toEqual(expectedIndices)
       expect(getRuntime(slider).engine.animator.isAnimating()).toBe(false)
       expect(getRuntime(slider).engine.location.get()).toBe(getRuntime(slider).engine.target.get())
       const bullets = fixture.root.querySelectorAll(`.${TVIST_CLASSES.bullet}`)
@@ -75,12 +74,19 @@ describe('Loop rapid navigation', () => {
     }
   )
 
-  it('allows changing direction before the current transition finishes', async () => {
+  it('changes direction immediately and clears the deferred step', async () => {
+    const ended = vi.fn()
+    slider.on('transitionEnd', ended)
+
     prev.click()
     await vi.advanceTimersByTimeAsync(60)
+    prev.click()
     next.click()
+
     expect(slider.realIndex).toBe(0)
-    await vi.advanceTimersByTimeAsync(300)
+    await vi.advanceTimersByTimeAsync(600)
+    expect(ended.mock.calls).toEqual([[0]])
+    expect(slider.realIndex).toBe(0)
     expect(getRuntime(slider).engine.animator.isAnimating()).toBe(false)
     expect(getRuntime(slider).engine.location.get()).toBe(getRuntime(slider).engine.target.get())
   })
@@ -90,15 +96,19 @@ describe('Loop rapid navigation', () => {
     ['prev', 'icon'],
     ['next', 'button'],
     ['next', 'icon'],
-  ] as const)('keeps animating when pressing the %s %s again', async (direction, targetType) => {
+  ] as const)('finishes both steps after a repeat %s press on the %s', async (direction, targetType) => {
     const button = direction === 'prev' ? prev : next
+    const firstIndex = direction === 'prev' ? 2 : 1
+    const secondIndex = direction === 'prev' ? 1 : 2
+    const events: string[] = []
+    slider.on('transitionStart', index => events.push(`start ${index}`))
+    slider.on('transitionEnd', index => events.push(`end ${index}`))
+    slider.on('slideChangeEnd', index => events.push(`changeEnd ${index}`))
+
     button.click()
     await vi.advanceTimersByTimeAsync(60)
-    const index = slider.realIndex
     const position = getRuntime(slider).engine.location.get()
     const stop = vi.spyOn(getRuntime(slider).engine.animator, 'stop')
-    const ended = vi.fn()
-    slider.on('transitionEnd', ended)
     const target = targetType === 'button' ? button : button.querySelector('svg path')!
 
     target.dispatchEvent(createMouseEvent('mousedown', { clientX: 100, clientY: 100 }))
@@ -109,9 +119,19 @@ describe('Loop rapid navigation', () => {
     button.click()
 
     expect(stop).not.toHaveBeenCalled()
-    expect(slider.realIndex).toBe(index)
+    expect(slider.realIndex).toBe(firstIndex)
     await vi.advanceTimersByTimeAsync(180)
-    expect(ended).toHaveBeenCalledTimes(1)
+    expect(slider.realIndex).toBe(secondIndex)
+    expect(getRuntime(slider).engine.animator.isAnimating()).toBe(true)
+    await vi.advanceTimersByTimeAsync(300)
+    expect(events).toEqual([
+      `start ${firstIndex}`,
+      `end ${firstIndex}`,
+      `changeEnd ${firstIndex}`,
+      `start ${secondIndex}`,
+      `end ${secondIndex}`,
+      `changeEnd ${secondIndex}`,
+    ])
     expect(getRuntime(slider).engine.animator.isAnimating()).toBe(false)
   })
 
@@ -137,7 +157,7 @@ describe('Loop rapid navigation', () => {
   })
 
   it.each(['prev', 'next'] as const)(
-    'lets %s complete when the position reaches the target before the completion callback',
+    'defers exactly one %s when the position reaches the target before the completion callback',
     async (direction) => {
       const button = direction === 'prev' ? prev : next
       const ended = vi.fn()
@@ -146,17 +166,49 @@ describe('Loop rapid navigation', () => {
       const index = slider.realIndex
 
       // The browser clock can reach the transition deadline before its timer is dispatched.
-      vi.spyOn(performance, 'now').mockReturnValue(300)
+      const clock = vi.spyOn(performance, 'now').mockReturnValue(300)
       expect(getRuntime(slider).engine.location.get()).toBe(getRuntime(slider).engine.target.get())
       expect(getRuntime(slider).engine.animator.isAnimating()).toBe(true)
       for (let i = 0; i < 10; i++) button.click()
       expect(slider.realIndex).toBe(index)
 
+      clock.mockRestore()
       await vi.advanceTimersByTimeAsync(300)
       expect(ended).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(600)
+      expect(ended.mock.calls).toEqual(direction === 'prev' ? [[2], [1]] : [[1], [2]])
       expect(getRuntime(slider).engine.animator.isAnimating()).toBe(false)
     }
   )
+
+  it('reverses immediately even after the track has reached its target', async () => {
+    next.click()
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(300)
+    next.click()
+    prev.click()
+
+    expect(slider.realIndex).toBe(0)
+    clock.mockRestore()
+    await vi.advanceTimersByTimeAsync(600)
+    expect(slider.realIndex).toBe(0)
+  })
+
+  it('defers arrow clicks only', async () => {
+    slider.next()
+    slider.next()
+
+    await vi.advanceTimersByTimeAsync(600)
+    expect(slider.realIndex).toBe(1)
+  })
+
+  it('discards the deferred step when scrollTo replaces the transition', async () => {
+    next.click()
+    next.click()
+    slider.scrollTo(0)
+
+    await vi.advanceTimersByTimeAsync(600)
+    expect(slider.realIndex).toBe(0)
+  })
 
   it('allows every step when transitions are instant', () => {
     slider.updateOptions({ speed: 0 })

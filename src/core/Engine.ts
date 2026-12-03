@@ -88,6 +88,7 @@ export interface Engine {
   __tvistInternal_ensureTransitionUpdates(): void;
 
   __tvistInternal_scrollBy(delta: number, afterDragSnap?: boolean): void;
+  __tvistInternal_deferScrollStep(sign: 1 | -1, step: () => void): boolean;
   /**
    * Применяет transform к контейнеру.
    * Мемоизирует последнюю применённую позицию: если округлённое значение не
@@ -520,6 +521,7 @@ export function createEngine(tvist: Tvist, options: TvistOptions): Engine {
     __tvistInternal_scrollTo: motion.__tvistInternal_scrollTo,
     __tvistInternal_ensureTransitionUpdates: motion.__tvistInternal_ensureTransitionUpdates,
     __tvistInternal_scrollBy: motion.__tvistInternal_scrollBy,
+    __tvistInternal_deferScrollStep: motion.__tvistInternal_deferScrollStep,
     __tvistInternal_applyTransform: motion.__tvistInternal_applyTransform,
     __tvistInternal_updateDisabled: local_updateDisabled,
     __tvistInternal_update: local_update,
@@ -561,7 +563,7 @@ export function createEngine(tvist: Tvist, options: TvistOptions): Engine {
   const local_animator = new Animator();
   local_animator.setExternalController(
     () => motion.__tvistInternal_cssTransitionActive,
-    () => motion.__tvistInternal_stopCssTransition()
+    motion.__tvistInternal_cancelTransition
   );
   layout.__tvistInternal_resolveGap();
   layout.__tvistInternal_resolveFixedDimensionsEarly();

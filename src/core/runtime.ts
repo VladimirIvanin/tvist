@@ -20,6 +20,7 @@ import { throttle } from './Animator';
 import { createResources } from '../utils/resources';
 import { applyInitialBreakpoint } from '../utils/breakpoints';
 import { findDomIndexByRealIndex } from '../utils/slideRealIndex';
+import { loopEnabled } from '../utils/positions';
 /** Root-элемент слайдера с опциональной ссылкой на инстанс (для переиспользования одного root) */
 /**
  * События, эмит которых при инициализации происходит до того, как снаружи можно вызвать .on().
@@ -81,6 +82,7 @@ export interface TvistRuntime {
   readonly __tvistInternal_options: Tvist['options'];
   __tvistInternal_next: Tvist['next'];
   __tvistInternal_prev: Tvist['prev'];
+  __tvistInternal_stepFromArrow(sign: 1 | -1, repeat: () => void): void;
   __tvistInternal_scrollTo: Tvist['scrollTo'];
   __tvistInternal_update: Tvist['update'];
   __tvistInternal_updateOptions: Tvist['updateOptions'];
@@ -390,20 +392,20 @@ export function createTvistRuntime(
       ? performance.now()
       : Date.now();
   }
-  function local_navByStep(sign: 1 | -1): Tvist {
+  function local_navByStep(sign: 1 | -1, repeatArrowStep?: () => void): Tvist {
     if (!local__isEnabled || !local__isVisible) return slider;
-    const loop = local_options.loop;
-    const isLoop = loop === true || (typeof loop === 'object' && loop.enabled !== false);
-    if (isLoop && local_engine.__tvistInternal_animator.isAnimating()) {
-      // Повторный шаг в том же направлении переставляет слайды раньше,
-      // чем видимая позиция достигнет цели, и может увести трек за viewport.
-      // Даём переходу завершиться; смена направления по-прежнему доступна.
-      const movement =
-        local_engine.__tvistInternal_target.get() - local_engine.__tvistInternal_location.get();
-      // location может уже достигнуть target до обработки transitionEnd/таймера.
-      // В этот момент тоже нельзя отменять ещё активный переход.
-      if (movement * sign <= 0) return slider;
+
+    if (loopEnabled(local_options.loop) && local_engine.__tvistInternal_animator.isAnimating()) {
+      if (repeatArrowStep) {
+        if (local_engine.__tvistInternal_deferScrollStep(sign, repeatArrowStep)) return slider;
+      } else {
+        // Повторный шаг может переставить слайды до того, как трек достигнет цели.
+        const movement =
+          local_engine.__tvistInternal_target.get() - local_engine.__tvistInternal_location.get();
+        if (movement * sign <= 0) return slider;
+      }
     }
+
     const throttleMs = local_options.navThrottleMs ?? 0;
     if (throttleMs > 0) {
       const now = local_monotonicNow();
@@ -928,6 +930,7 @@ export function createTvistRuntime(
     __tvistInternal_notifyOptionsUpdate: local_notifyOptionsUpdate,
     __tvistInternal_next: local_next,
     __tvistInternal_prev: local_prev,
+    __tvistInternal_stepFromArrow: local_navByStep,
     __tvistInternal_scrollTo: local_scrollTo,
     __tvistInternal_update: local_update,
     __tvistInternal_updateOptions: local_updateOptions,

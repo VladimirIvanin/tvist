@@ -219,13 +219,15 @@ test.describe('Loop slider', () => {
         )!;
         return !Boolean(root.tvistInstance!.container.style.transition);
       });
-      const index = await page.evaluate(() => {
+      const { index, count } = await page.evaluate(() => {
         const root = document.querySelector<HTMLElement & { tvistInstance?: Tvist }>(
           '[data-testid="slider-loop"]'
         )!;
-        return root.tvistInstance!.realIndex;
+        const slider = root.tvistInstance!;
+        return { index: slider.realIndex, count: slider.originalSlideCount };
       });
-      expect(index).toBe(pressed.index);
+      const step = direction === 'prev' ? -1 : 1;
+      expect(index).toBe((pressed.index + step + count) % count);
     });
 
     test(`быстрые клики ${direction} сохраняют видимые слайды и работу autoplay`, async ({
@@ -277,7 +279,7 @@ test.describe('Loop slider', () => {
           await new Promise((resolve) => setTimeout(resolve, 20));
         }
         const completedDuringClicks = completed;
-        await new Promise((resolve) => setTimeout(resolve, 400));
+        await new Promise((resolve) => setTimeout(resolve, 650));
         const settled = !Boolean(slider.container.style.transition);
         const rendered = new DOMMatrixReadOnly(getComputedStyle(slider.container).transform).m41;
         const target = -slider.slides[slider.activeIndex]!.offsetLeft;
