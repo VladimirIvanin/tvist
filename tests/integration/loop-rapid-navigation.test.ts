@@ -28,6 +28,7 @@ describe('Loop rapid navigation', () => {
 
     slider = new Tvist(fixture.root, {
       perPage: 1,
+      speed: 300,
       loop: true,
       autoplay: { delay: 2600, pauseOnHover: true },
       arrows: true,

@@ -10,6 +10,7 @@ interface ScrollContext {
 import { Vector1D } from '../Vector1D';
 import { Counter } from '../Counter';
 import { Animator, easings, type EasingFunction } from '../Animator';
+import { DEFAULT_TRANSITION_SPEED } from '../constants';
 
 import type { TvistRuntime as Tvist } from '../runtime';
 import type { TvistOptions } from '../types';
@@ -261,7 +262,7 @@ export function createMotion(deps: MotionContext): Motion {
     deps.__tvistInternal_target.set(targetPosition);
     const options = deps.__tvistInternal_options;
     const isSlideEffect = (options.effect ?? 'slide') === 'slide';
-    const defaultSpeed = options.speed ?? 300;
+    const duration = options.speed ?? DEFAULT_TRANSITION_SPEED;
     if (ctx.indexChanged) {
       deps.__tvistInternal_tvist.__tvistInternal_emit('transitionStart', ctx.eventIndex);
       deps.__tvistInternal_tvist.__tvistInternal_emit('slideChangeStart', ctx.eventIndex, {
@@ -271,7 +272,6 @@ export function createMotion(deps: MotionContext): Motion {
     // Проверяем, нужна ли анимация для корректировки позиции
     const currentLocation = deps.__tvistInternal_location.get();
     const needsAnimation = Math.abs(currentLocation - targetPosition) > 0.5;
-    let duration = defaultSpeed;
     let easingFn: EasingFunction = easings.easeOutQuad;
     // Определяем, является ли этот скролл rewind-переходом
     const isRewind =
@@ -282,7 +282,6 @@ export function createMotion(deps: MotionContext): Motion {
       ((ctx.requestedIndex > endIndex && ctx.normalizedIndex === 0) ||
         (ctx.requestedIndex < 0 && ctx.normalizedIndex === endIndex));
     if (afterDragSnap && !isRewind && isSlideEffect && options.drag !== 'free') {
-      duration = deps.__tvistInternal_tvist.__tvistInternal_dragSnapDuration;
       easingFn = dragSnapEasing;
     } else if (afterDragSnap && !isRewind) {
       easingFn = easings.easeOutCubic;

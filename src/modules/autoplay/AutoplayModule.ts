@@ -23,6 +23,7 @@
  * - AutoplayOptions — полный контроль
  */
 import { createComponent, type Component } from '../Component';
+import { DEFAULT_TRANSITION_SPEED } from '../../core/constants';
 import type { TvistRuntime as Tvist } from '../../core/runtime';
 import type {
   AutoplayProgressEvent,
@@ -281,7 +282,7 @@ export function createAutoplayModule(tvist: Tvist, options: TvistOptions): Autop
 
   function local_scheduleTransitionByAutoplayFallback(): void {
     local_clearTransitionByAutoplayFallback();
-    const speed = options.speed ?? 300;
+    const speed = options.speed ?? DEFAULT_TRANSITION_SPEED;
     local_clearTransitionByAutoplayTimeout = base.__tvistInternal_resources.__tvistInternal_timeout(
       () => {
         local_clearTransitionByAutoplayTimeout = null;
@@ -363,7 +364,7 @@ export function createAutoplayModule(tvist: Tvist, options: TvistOptions): Autop
     base.__tvistInternal_on('dragEnd', () => {
       if (local_stopped) return;
       if (!local_isDragging) return;
-      const speed = options.speed ?? 300;
+      const speed = options.speed ?? DEFAULT_TRANSITION_SPEED;
       // Fallback: resume через speed + буфер, если transitionEnd не сработает
       local_dragEndTimeout = base.__tvistInternal_resources.__tvistInternal_timeout(() => {
         local_resumeAfterDrag();
@@ -417,7 +418,7 @@ export function createAutoplayModule(tvist: Tvist, options: TvistOptions): Autop
       const byAutoplay = local_transitionByAutoplay;
       const now = performance.now();
       if (byAutoplay && local_lastAutoplayNextAt !== null) {
-        const speed = options.speed ?? 300;
+        const speed = options.speed ?? DEFAULT_TRANSITION_SPEED;
         local_lastSlideChangeEndAt = Math.max(now, local_lastAutoplayNextAt + speed);
       } else {
         local_lastSlideChangeEndAt = now;
@@ -452,7 +453,7 @@ export function createAutoplayModule(tvist: Tvist, options: TvistOptions): Autop
             options.loop === true ||
             (typeof options.loop === 'object' && options.loop.enabled !== false)
           ) &&
-          local_config.delay < (options.speed ?? 300)
+          local_config.delay < (options.speed ?? DEFAULT_TRANSITION_SPEED)
         ) {
           // Non-loop + очень короткий delay: следующий autoplay-тик запускаем
           // после завершения перехода.
@@ -739,7 +740,7 @@ export function createAutoplayModule(tvist: Tvist, options: TvistOptions): Autop
         } else {
           local_scheduleTransitionByAutoplayFallback();
         }
-        const speed = options.speed ?? 300;
+        const speed = options.speed ?? DEFAULT_TRANSITION_SPEED;
         const waitForTransitionEnd = !loopEnabled && local_config.delay < speed;
         if (!boundaryAttempt && !local_config.waitForVideo && !waitForTransitionEnd) {
           local_run();

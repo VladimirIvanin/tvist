@@ -58,6 +58,11 @@ describe('Drag snap transition', () => {
     await releaseDrag(-300)
     expect(slider.activeIndex).toBe(1)
     expect(slider.container.style.transition).toBe('')
+
+    slider.updateOptions({ speed: undefined })
+    slider.prev()
+    expect(slider.activeIndex).toBe(0)
+    expect(slider.container.style.transition).toContain('transform 400ms')
   })
 
   it('uses the active breakpoint speed and restores the default when leaving it', async () => {

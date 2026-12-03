@@ -12,6 +12,8 @@ export const TVIST_VERSION_MAJOR = parseInt(versionStr.split('.')[0] ?? '0', 10)
 /** Префикс BEM-блока для CSS: tvist-v1 → .tvist-v1, .tvist-v1__container, .tvist-v1__slide */
 export const TVIST_CSS_PREFIX = `tvist-v${TVIST_VERSION_MAJOR}` as const
 
+export const DEFAULT_TRANSITION_SPEED = 400
+
 const P = TVIST_CSS_PREFIX
 
 /**

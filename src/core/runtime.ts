@@ -7,7 +7,7 @@ import { createEngine, type Engine } from './Engine';
 import { EventEmitter } from './EventEmitter';
 import { getElement, cloneOptions } from '../utils/dom';
 import { getSlidesInTvistRoot } from './tvistSlides';
-import { TVIST_CLASSES } from './constants';
+import { DEFAULT_TRANSITION_SPEED, TVIST_CLASSES } from './constants';
 import type { TvistOptions, TvistDestroyOptions, AutoplayModuleAPI, VideoModuleAPI } from './types';
 import type {
   Component as Module,
@@ -40,7 +40,7 @@ const DEFAULT_OPTIONS: Partial<TvistOptions> = {
   slidesPerGroup: 1,
   gap: 0,
   roundLengths: true,
-  speed: 300,
+  speed: DEFAULT_TRANSITION_SPEED,
   direction: 'horizontal',
   drag: true,
   start: 0,
@@ -105,7 +105,6 @@ export interface TvistRuntime {
   __tvistInternal_once: Tvist['once'];
   __tvistInternal_sync: Tvist['sync'];
   __tvistInternal_engine: Engine;
-  readonly __tvistInternal_dragSnapDuration: number;
   __tvistInternal__originalOptions?: TvistOptions;
   __tvistInternal__scrollDirection?: 'next' | 'prev';
   __tvistInternal__isVisible: boolean;
@@ -466,10 +465,6 @@ export function createTvistRuntime(
     return slider;
   }
   function local_updateOptions(newOptions: Partial<TvistOptions>): Tvist {
-    if ('speed' in newOptions) {
-      local_hasExplicitSpeed = newOptions.speed !== undefined;
-    }
-
     if (newOptions.loop !== undefined || newOptions.grid !== undefined) {
       local_removeModule('loop');
       if (newOptions.grid !== undefined) local_removeModule('grid');
@@ -921,16 +916,6 @@ export function createTvistRuntime(
     get __tvistInternal_options() {
       return local_options;
     },
-    get __tvistInternal_dragSnapDuration() {
-      const speed = local_options.speed;
-      const hasConfiguredSpeed =
-        local_hasExplicitSpeed ||
-        speed !== DEFAULT_OPTIONS.speed ||
-        local_readBreakpointSpeed() !== undefined;
-
-      if (hasConfiguredSpeed && speed != null) return speed;
-      return 400;
-    },
     get __tvistInternal__originalOptions() {
       return local__originalOptions;
     },
@@ -1022,7 +1007,6 @@ export function createTvistRuntime(
   if (read_slides().length === 0) {
     console.warn('Tvist: no slides found');
   }
-  let local_hasExplicitSpeed = options.speed !== undefined;
   const local_options = local_mergeOptions(options);
   // Сохраняем оригинальные опции ДО применения breakpoints — нужно для BreakpointsModule
   local_saveOriginalOptions();

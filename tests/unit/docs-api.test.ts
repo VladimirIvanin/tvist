@@ -114,9 +114,7 @@ describe('Tvist reference contract', () => {
     const projected = optionsProjection(metadata.options).options;
     expect(projected.find((entry) => entry.name === 'pagination')?.type).toBe('boolean | object');
     expect(projected.find((entry) => entry.name === 'arrows')?.type).toBe('boolean | object');
-    expect(projected.find((entry) => entry.name === 'speed')?.default).toBe(
-      '300 мс, 400 мс для доводки после обычного свайпа с эффектом slide'
-    );
+    expect(projected.find((entry) => entry.name === 'speed')?.default).toBe('400');
     expect(projected.find((entry) => entry.name === 'fixedWidth')?.default).toBe('—');
     expect(projected.find((entry) => entry.name === 'autoplay')?.nested).toEqual(
       expect.arrayContaining([expect.objectContaining({ name: 'delay', default: '3000' })])

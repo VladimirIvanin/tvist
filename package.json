@@ -1,6 +1,6 @@
 {
   "name": "tvist",
-  "version": "1.22.1",
+  "version": "1.22.2",
   "description": "Слайдер с широким API для современного веба",
   "type": "module",
   "main": "./dist/tvist.cjs",

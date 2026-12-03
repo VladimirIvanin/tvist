@@ -3,6 +3,7 @@
  * Поддерживает wheel events на десктопе
  */
 import { createComponent, type Component } from '../Component';
+import { DEFAULT_TRANSITION_SPEED } from '../../core/constants';
 import type { TvistRuntime as Tvist } from '../../core/runtime';
 import type { TvistOptions } from '../../core/types';
 interface ScrollControlOptions {
@@ -151,7 +152,7 @@ export function createScrollControlModule(
     if (local_scrollTimer) {
       base.__tvistInternal_resources.__tvistInternal_cancelTimeout(local_scrollTimer);
     }
-    const speed = options.speed ?? 300;
+    const speed = options.speed ?? DEFAULT_TRANSITION_SPEED;
     local_scrollTimer = base.__tvistInternal_resources.__tvistInternal_timeout(() => {
       local_isScrolling = false;
     }, speed + 50);
