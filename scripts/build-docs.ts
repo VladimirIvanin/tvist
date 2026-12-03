@@ -220,12 +220,12 @@ function demoCard(id: string): string {
   <div class="demo-heading"><div><span class="eyebrow">Живой пример</span><h2>${escapeHtml(demo.title)}</h2></div><div class="demo-heading-actions"><button class="demo-view-toggle" type="button" data-demo-mobile aria-pressed="false" aria-controls="demo-frame-${id}" title="Показать пример шириной 375 px">Мобильный вид · 375 px</button><span class="demo-count">${escapeHtml(demo.count || '6 слайдов')}</span></div></div>
   <div class="demo-preview"><iframe class="demo-frame" id="demo-frame-${id}" src="${base}preview.html?id=${id}" title="${escapeHtml(demo.title)}" loading="lazy"></iframe></div>
   <div class="demo-toolbar"><div class="code-tabs" role="group" aria-label="Код примера">
-  <button type="button" class="is-active" data-code-tab="html">HTML</button>
-  <button type="button" data-code-tab="css">CSS</button>
-  <button type="button" data-code-tab="js">JavaScript</button></div>
-  <button type="button" class="copy-code" data-copy-code>Копировать код</button></div>
+  <button type="button" class="is-active" data-code-tab="html" disabled>HTML</button>
+  <button type="button" data-code-tab="css" disabled>CSS</button>
+  <button type="button" data-code-tab="js" disabled>JavaScript</button></div>
+  <button type="button" class="copy-code" data-copy-code disabled>Копировать код</button></div>
   <pre class="demo-code"><code data-code-output></code></pre>
-  <div class="demo-foot"><span>HTML, CSS и JS в этих вкладках используются в предпросмотре.</span><div><button type="button" class="text-action" data-demo-copy-all>Скопировать всю страницу</button><a href="${base}builder.html">Настроить свой →</a></div></div>
+  <div class="demo-foot"><span>HTML, CSS и JS в этих вкладках используются в предпросмотре.</span><div><button type="button" class="text-action" data-demo-copy-all disabled>Скопировать всю страницу</button><a href="${base}builder.html">Настроить свой →</a></div></div>
   </section>`
 }
 
@@ -253,11 +253,41 @@ function home(): string {
 }
 
 function catalog(): string {
-  const cards = demos.map((d, i) => `<a class="catalog-card" href="${base}examples/${d.id}.html" data-search="${escapeHtml((d.title + ' ' + d.category + ' ' + d.id).toLowerCase())}"><small>${String(i + 1).padStart(2, '0')} / ${escapeHtml(d.category)}</small><span class="catalog-visual" data-visual="${i % 4}"><b>${String(i + 1).padStart(2, '0')}</b></span><h2>${escapeHtml(d.title)}</h2><p>${escapeHtml(d.description)}</p><span class="catalog-arrow">Открыть пример ↗</span></a>`).join('')
-  const categories = [...new Set(demos.map((d) => d.category))]
-  return examplesLayout('examples-list.html', `<header class="examples-intro"><div class="examples-intro-heading"><h1>Примеры</h1><span class="eyebrow">${demos.length} демонстраций</span></div><p>Попробуйте слайдеры и скопируйте готовый HTML, CSS и JavaScript.</p></header>
-  <section class="catalog-controls"><label for="example-search">Поиск по примерам</label><input id="example-search" name="example-search" type="search" placeholder="Например, loop или карточки…" autocomplete="off"><div class="category-filters" role="group" aria-label="Категории"><button type="button" class="is-active" data-filter="all">Все</button>${categories.map((c) => `<button type="button" data-filter="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join('')}</div></section>
-  <section class="catalog-grid" aria-live="polite">${cards}</section><p class="empty-state" hidden>Ничего не найдено. Попробуйте другой запрос.</p>`)
+  const cards = demos.map((demo) => {
+    const { id, title, category, description } = demo
+    const search = [title, category, id, description].join(' ').toLocaleLowerCase('ru')
+    return `<article class="catalog-card" data-example="${id}" data-category="${escapeHtml(category)}" data-search="${escapeHtml(search)}">
+  <header class="catalog-card-header">
+    <div class="catalog-card-meta">
+      <span class="catalog-category">${escapeHtml(category)}</span>
+      <a class="catalog-link" href="${base}examples/${id}.html" aria-describedby="example-${id}">Подробности и код <span aria-hidden="true">→</span></a>
+    </div>
+    <h2 id="example-${id}">${escapeHtml(title)}</h2>
+    <p>${escapeHtml(description)}</p>
+  </header>
+  <div class="catalog-preview">
+    <template data-preview><iframe src="${base}preview.html?id=${id}" title="Превью: ${escapeHtml(title)}"></iframe></template>
+  </div>
+</article>`
+  }).join('')
+  const categories = [...new Set(demos.map((demo) => demo.category))]
+  const filters = categories.map((category) => `<button type="button" aria-pressed="false" data-filter="${escapeHtml(category)}">${escapeHtml(category)}</button>`).join('')
+
+  return `<div class="examples-catalog page-wrap">
+  <header class="examples-intro">
+    <h1>Примеры слайдеров</h1>
+    <p>Попробуйте слайдеры прямо в каталоге.</p>
+  </header>
+  <div class="catalog-controls">
+    <label for="example-search">Поиск по примерам</label>
+    <input id="example-search" name="example-search" type="search" placeholder="Название или опция" autocomplete="off">
+    <div class="category-filters" role="group" aria-label="Категории">
+      <button type="button" aria-pressed="true" data-filter="all">Все</button>${filters}
+    </div>
+  </div>
+  <div class="catalog-grid">${cards}</div>
+  <div role="status"><p class="empty-state" hidden>Ничего не найдено. Попробуйте другой запрос.</p></div>
+</div>`
 }
 
 function examplesLayout(current: string, content: string): string {
@@ -272,7 +302,7 @@ function examplesLayout(current: string, content: string): string {
   return `<div class="examples-shell page-wrap"><aside class="examples-sidebar">
   <span class="eyebrow examples-sidebar-title">Примеры</span>
   <button class="examples-menu-toggle" type="button" aria-expanded="false" aria-controls="examples-nav"><span>Выбрать пример</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
-  <nav class="examples-nav" id="examples-nav" aria-label="Навигация по примерам"><a class="examples-nav-all" href="${base}examples-list.html" ${current === 'examples-list.html' ? 'aria-current="page"' : ''}>Все примеры <span>${demos.length}</span></a>${groups}</nav>
+  <nav class="examples-nav" id="examples-nav" aria-label="Навигация по примерам"><a class="examples-nav-all" href="${base}examples-list.html">Все примеры <span>${demos.length}</span></a>${groups}</nav>
   </aside><div class="examples-content">${content}</div></div>`
 }
 

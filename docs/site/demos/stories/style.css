@@ -38,3 +38,8 @@
   .stories-group-chip { padding: 8px 10px; }
   .stories-title { font-size: 24px; }
 }
+@media (max-width: 359px) {
+  .stories-group-chip { gap: 4px; padding-inline: 5px; font-size: 13px; }
+  .stories-controls { flex-wrap: wrap; }
+  .stories-controls button { padding-inline: 5px; font-size: 12px; }
+}

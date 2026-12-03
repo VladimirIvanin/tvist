@@ -3,13 +3,9 @@ import { Tvist } from '../../src/index'
 import './style.css'
 import { mountBuilder } from './builder'
 import { standalonePage } from './standalone'
+import { loadDemoSource } from './demo-source'
 
 const base = import.meta.env.BASE_URL
-const sources = {
-  html: import.meta.glob('./demos/*/markup.html', { query: '?raw', import: 'default', eager: true }) as Record<string, string>,
-  css: import.meta.glob('./demos/*/style.css', { query: '?raw', import: 'default', eager: true }) as Record<string, string>,
-  js: import.meta.glob('./demos/*/script.js', { query: '?raw', import: 'default', eager: true }) as Record<string, string>,
-}
 
 function setTheme(theme: 'light' | 'dark'): void {
   document.documentElement.dataset.theme = theme
@@ -154,27 +150,55 @@ if (quickStart) {
   })
 }
 
-const search = document.querySelector<HTMLInputElement>('#example-search')
-if (search) {
+const catalog = document.querySelector<HTMLElement>('.examples-catalog')
+const search = catalog?.querySelector<HTMLInputElement>('#example-search')
+if (catalog && search) {
   let category = 'all'
-  const cards = [...document.querySelectorAll<HTMLElement>('.catalog-card')]
-  const empty = document.querySelector<HTMLElement>('.empty-state')
+  const cards = catalog.querySelectorAll<HTMLElement>('.catalog-card')
+  const empty = catalog.querySelector<HTMLElement>('.empty-state')
+  const filters = catalog.querySelectorAll<HTMLButtonElement>('[data-filter]')
   const filter = () => {
     const query = search.value.trim().toLocaleLowerCase('ru')
-    let visible = 0
+    let hasMatches = false
     for (const card of cards) {
-      const matches = (category === 'all' || card.querySelector('small')?.textContent?.includes(category)) && (card.dataset.search || '').includes(query)
+      const matchesCategory = category === 'all' || card.dataset.category === category
+      const matches = matchesCategory && (card.dataset.search ?? '').includes(query)
       card.hidden = !matches
-      if (matches) visible++
+      if (matches) hasMatches = true
     }
-    if (empty) empty.hidden = visible > 0
+    if (empty) empty.hidden = hasMatches
   }
+
   search.addEventListener('input', filter)
-  document.querySelectorAll<HTMLButtonElement>('[data-filter]').forEach((button) => button.addEventListener('click', () => {
-    category = button.dataset.filter || 'all'
-    document.querySelectorAll('[data-filter]').forEach((item) => item.classList.toggle('is-active', item === button))
-    filter()
-  }))
+  for (const button of filters) {
+    button.addEventListener('click', () => {
+      category = button.dataset.filter ?? 'all'
+      for (const item of filters) item.setAttribute('aria-pressed', String(item === button))
+      filter()
+    })
+  }
+  filter()
+}
+
+if (catalog) {
+  const previews = catalog.querySelectorAll<HTMLElement>('.catalog-preview')
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting || entry.target.closest('[hidden]')) continue
+        observer.unobserve(entry.target)
+        const template = entry.target.querySelector<HTMLTemplateElement>('[data-preview]')
+        if (template) template.replaceWith(template.content)
+      }
+    }, { rootMargin: '160px 0px' })
+
+    for (const preview of previews) observer.observe(preview)
+  } else {
+    for (const template of catalog.querySelectorAll<HTMLTemplateElement>('[data-preview]')) {
+      template.content.querySelector('iframe')?.setAttribute('loading', 'lazy')
+      template.replaceWith(template.content)
+    }
+  }
 }
 
 for (const card of document.querySelectorAll<HTMLElement>('[data-demo]')) {
@@ -186,15 +210,27 @@ for (const card of document.querySelectorAll<HTMLElement>('[data-demo]')) {
     button.setAttribute('aria-pressed', String(mobile))
     button.title = mobile ? 'Вернуть полную ширину' : 'Показать пример шириной 375 px'
   })
-  const code = {
-    html: sources.html[`./demos/${id}/markup.html`] || '',
-    css: sources.css[`./demos/${id}/style.css`] || '',
-    js: sources.js[`./demos/${id}/script.js`] || '',
-  }
   const output = card.querySelector<HTMLElement>('[data-code-output]')
+  void mountDemoCode(card, id, output).catch((error: unknown) => {
+    if (output) output.textContent = 'Не удалось загрузить код примера.'
+    console.error(error)
+  })
+}
+
+async function mountDemoCode(card: HTMLElement, id: string, output: HTMLElement | null): Promise<void> {
+  const [html, css, js] = await Promise.all([
+    loadDemoSource(id, 'markup.html'),
+    loadDemoSource(id, 'style.css'),
+    loadDemoSource(id, 'script.js'),
+  ])
+  const code = { html, css, js }
   let active: keyof typeof code = 'html'
   const show = () => { if (output) output.textContent = code[active] }
   show()
+
+  const controls = card.querySelectorAll<HTMLButtonElement>('[data-code-tab], [data-copy-code], [data-demo-copy-all]')
+  for (const control of controls) control.disabled = false
+
   card.querySelectorAll<HTMLButtonElement>('[data-code-tab]').forEach((button) => button.addEventListener('click', () => {
     active = button.dataset.codeTab as keyof typeof code
     card.querySelectorAll('[data-code-tab]').forEach((item) => item.classList.toggle('is-active', item === button))

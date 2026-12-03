@@ -24,9 +24,18 @@ test('главный слайдер живой, тема переключает�
 test('каталог фильтруется, пример показывает и копирует исполняемый код', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.goto('examples-list.html')
+  await page.getByRole('button', { name: 'Эффекты', exact: true }).click()
+  await expect(page.locator('.catalog-card:visible')).toHaveCount(2)
   await page.locator('#example-search').fill('loop')
-  await expect(page.locator('.catalog-card:visible')).toHaveCount(1)
-  await page.locator('.catalog-card:visible').click()
+  await expect(page.getByText('Ничего не найдено.', { exact: false })).toBeVisible()
+  await page.getByRole('button', { name: 'Движение', exact: true }).click()
+  const card = page.locator('.catalog-card:visible')
+  await expect(card).toHaveCount(1)
+  const preview = card.frameLocator('iframe')
+  await preview.getByRole('button', { name: 'Следующий слайд', exact: true }).click()
+  await expect(preview.locator('.tvist-v1__slide--active')).toHaveAttribute('data-tvist-slide-index', '1')
+  await card.getByRole('link', { name: 'Подробности и код' }).click()
+  await expect(page).toHaveURL(/examples\/loop\.html$/)
   await expect(page.frameLocator('.demo-frame').first().locator('.tvist-v1__slide')).toHaveCount(6)
   await page.locator('[data-code-tab="js"]').first().click()
   await expect(page.locator('[data-code-output]').first()).toContainText('new TvistV1')
@@ -37,6 +46,31 @@ test('каталог фильтруется, пример показывает �
   for (const file of ['tvist.min.js', 'tvist.css']) {
     expect(copied).toContain(file)
   }
+})
+
+test('превью запускаются по мере прокрутки каталога', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const loaded = new Set<string>()
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    const id = url.searchParams.get('id')
+    if (url.pathname.endsWith('/preview.html') && id) loaded.add(id)
+  })
+
+  await page.goto('examples-list.html')
+  await expect(page.locator('.catalog-card')).toHaveCount(demos.length)
+  const first = page.locator('[data-example="basic"]')
+  const last = page.locator('[data-example="thumbs"]')
+  await expect(first.frameLocator('iframe').locator('.tvist-v1__slide--active')).toBeVisible()
+  await expect(last.locator('iframe')).toHaveCount(0)
+  expect(loaded.has('thumbs')).toBe(false)
+
+  await last.locator('.catalog-preview').scrollIntoViewIfNeeded()
+  await expect(last.frameLocator('iframe').locator('.main-slider .tvist-v1__slide--active')).toBeVisible()
+  expect(loaded.has('thumbs')).toBe(true)
+  expect(loaded.size).toBeLessThan(demos.length)
+  const horizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  expect(horizontalOverflow).toBeLessThanOrEqual(1)
 })
 
 test('варианты на страницах сохраняют отдельные живые демонстрации', async ({ page }) => {
