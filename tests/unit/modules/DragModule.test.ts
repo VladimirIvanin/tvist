@@ -187,7 +187,7 @@ describe('DragModule', () => {
       expect(slider.activeIndex).toBe(1)
     })
 
-    it('не считает первый pointermove перемещением, если трек ещё не сдвинулся', async () => {
+    it('переключает слайд после одного движения дальше порога snap', async () => {
       await simulateDrag({
         element: fixture.container,
         startX: 300,
@@ -196,7 +196,7 @@ describe('DragModule', () => {
         releaseDelay: 220,
       })
 
-      expect(slider.activeIndex).toBe(0)
+      expect(slider.activeIndex).toBe(1)
     })
 
     it('длинный медленный drag может пройти несколько слайдов', async () => {

@@ -9,7 +9,7 @@ import { getRuntime } from '../../../src/core/runtime'
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { Tvist } from '../../../src' // Импортируем из главного index для регистрации модулей
-import { createSliderFixture, type SliderFixture } from '../../fixtures'
+import { createPointerOrMouseEvent, createSliderFixture, type SliderFixture } from '../../fixtures'
 
 describe('DragModule + LoopModule: position preservation on drag start', () => {
   let fixture: SliderFixture
@@ -26,110 +26,24 @@ describe('DragModule + LoopModule: position preservation on drag start', () => {
     fixture.cleanup()
   })
 
-  it('should NOT reset location when starting drag at index 0 with loop', () => {
-    slider = new Tvist(root, {
-      loop: true,
-      drag: true,
-      perPage: 1,
-      speed: 0 // Мгновенные переходы для тестирования
-    })
+  it.each([
+    { index: 0, direction: -1 },
+    { index: 2, direction: -1 },
+    { index: 3, direction: 1 },
+  ])('should follow the first drag move from loop index $index', ({ index, direction }) => {
+    slider = new Tvist(root, { loop: true, drag: true, perPage: 1, speed: 0 })
+    slider.scrollTo(index, true)
+    const engine = getRuntime(slider).engine
+    expect(engine.index.get()).toBe(index)
+    const initialLocation = engine.location.get()
 
-    // Ждем инициализации
-    expect(getRuntime(slider).engine.index.get()).toBe(0)
-    const initialLocation = getRuntime(slider).engine.location.get()
+    const startX = 400
+    const endX = startX + direction * 30
+    fixture.container.dispatchEvent(createPointerOrMouseEvent('down', { clientX: startX, clientY: 0 }))
+    document.dispatchEvent(createPointerOrMouseEvent('move', { clientX: endX, clientY: 0 }))
 
-    // Симулируем начало drag (pointerdown)
-    const container = root.querySelector('.tvist-v1__container') as HTMLElement
-    const pointerDownEvent = new PointerEvent('pointerdown', {
-      clientX: 400,
-      clientY: 0,
-      bubbles: true
-    })
-    container.dispatchEvent(pointerDownEvent)
-
-    // Симулируем первое движение (должно вызвать loopFix и dragStart)
-    // Движение должно быть достаточным для превышения MIN_DRAG_DISTANCE (5px)
-    document.dispatchEvent(new PointerEvent('pointermove', {
-      clientX: 370, // Движение влево на 30px (достаточно для drag)
-      clientY: 0,
-      bubbles: true
-    }))
-
-    // После dragStart делается return, поэтому location еще не изменилась
-    // Нужно еще одно движение
-    document.dispatchEvent(new PointerEvent('pointermove', {
-      clientX: 365, // Еще 5px влево
-      clientY: 0,
-      bubbles: true
-    }))
-
-    // КРИТИЧНО: location НЕ должна сброситься на initialLocation
-    // Она должна измениться в соответствии с drag
-    const locationAfterMove = getRuntime(slider).engine.location.get()
-
-    // Location должна измениться (drag на ~5px от момента dragStart)
-    expect(Math.abs(locationAfterMove - initialLocation)).toBeGreaterThan(3)
-    expect(Math.abs(locationAfterMove - initialLocation)).toBeLessThan(15)
-
-    // Завершаем drag
-    const pointerUpEvent = new PointerEvent('pointerup', {
-      clientX: 370,
-      clientY: 0,
-      bubbles: true
-    })
-    document.dispatchEvent(pointerUpEvent)
-  })
-
-  it('should NOT reset location when starting drag at index 3 with loop', () => {
-    slider = new Tvist(root, {
-      loop: true,
-      drag: true,
-      perPage: 1,
-      speed: 0
-    })
-
-    // Переходим на слайд 3
-    slider.scrollTo(3, true)
-    expect(getRuntime(slider).engine.index.get()).toBe(3)
-
-    const locationBeforeDrag = getRuntime(slider).engine.location.get()
-
-    // Симулируем начало drag
-    const container = root.querySelector('.tvist-v1__container') as HTMLElement
-    const pointerDownEvent = new PointerEvent('pointerdown', {
-      clientX: 400,
-      clientY: 0,
-      bubbles: true
-    })
-    container.dispatchEvent(pointerDownEvent)
-
-    // Симулируем движение вправо (к предыдущему слайду)
-    document.dispatchEvent(new PointerEvent('pointermove', {
-      clientX: 430, // Движение вправо на 30px (достаточно для drag)
-      clientY: 0,
-      bubbles: true
-    }))
-
-    // После dragStart делается return, нужно еще одно движение
-    document.dispatchEvent(new PointerEvent('pointermove', {
-      clientX: 435, // Еще 5px вправо
-      clientY: 0,
-      bubbles: true
-    }))
-
-    const locationAfterMove = getRuntime(slider).engine.location.get()
-
-    // Location должна измениться в соответствии с drag, а не сброситься
-    expect(Math.abs(locationAfterMove - locationBeforeDrag)).toBeGreaterThan(3)
-    expect(Math.abs(locationAfterMove - locationBeforeDrag)).toBeLessThan(15)
-
-    // Завершаем drag
-    const pointerUpEvent = new PointerEvent('pointerup', {
-      clientX: 430,
-      clientY: 0,
-      bubbles: true
-    })
-    document.dispatchEvent(pointerUpEvent)
+    expect(engine.location.get()).toBeCloseTo(initialLocation + direction * 30)
+    document.dispatchEvent(createPointerOrMouseEvent('up', { clientX: endX, clientY: 0 }))
   })
 
   it('should preserve location during drag when loopFix is called without rearrangement', () => {
@@ -289,125 +203,25 @@ describe('DragModule + LoopModule: position preservation on drag start', () => {
     slider.destroy()
   })
 
-  it('should handle drag start at last slide with loop', () => {
-    slider = new Tvist(root, {
-      loop: true,
-      drag: true,
-      perPage: 1,
-      speed: 0
-    })
+  it('should apply the full drag distance once the movement threshold is crossed', () => {
+    slider = new Tvist(root, { loop: true, drag: true, perPage: 1, speed: 0 })
+    const engine = getRuntime(slider).engine
+    const initialLocation = engine.location.get()
 
-    // Переходим на средний слайд (не на край, чтобы избежать loopFix с перестановкой)
-    slider.scrollTo(2, true)
-    expect(getRuntime(slider).engine.index.get()).toBe(2)
+    fixture.container.dispatchEvent(createPointerOrMouseEvent('down', { clientX: 400, clientY: 0 }))
+    document.dispatchEvent(createPointerOrMouseEvent('move', { clientX: 398, clientY: 0 }))
+    expect(engine.location.get()).toBe(initialLocation)
 
-    const locationBefore = getRuntime(slider).engine.location.get()
+    document.dispatchEvent(createPointerOrMouseEvent('move', { clientX: 396, clientY: 0 }))
+    expect(engine.location.get()).toBe(initialLocation)
 
-    const container = root.querySelector('.tvist-v1__container') as HTMLElement
+    document.dispatchEvent(createPointerOrMouseEvent('move', { clientX: 390, clientY: 0 }))
+    expect(engine.location.get()).toBeCloseTo(initialLocation - 10)
 
-    // Начинаем drag влево
-    container.dispatchEvent(new PointerEvent('pointerdown', {
-      clientX: 400,
-      clientY: 0,
-      bubbles: true
-    }))
+    document.dispatchEvent(createPointerOrMouseEvent('move', { clientX: 385, clientY: 0 }))
+    expect(engine.location.get()).toBeCloseTo(initialLocation - 15)
 
-    document.dispatchEvent(new PointerEvent('pointermove', {
-      clientX: 370, // Движение влево на 30px (достаточно для drag)
-      clientY: 0,
-      bubbles: true
-    }))
-
-    // После dragStart делается return, нужно еще одно движение
-    document.dispatchEvent(new PointerEvent('pointermove', {
-      clientX: 365, // Еще 5px влево
-      clientY: 0,
-      bubbles: true
-    }))
-
-    const locationAfter = getRuntime(slider).engine.location.get()
-
-    // Location должна измениться плавно (на ~5px)
-    expect(Math.abs(locationAfter - locationBefore)).toBeGreaterThan(3)
-    expect(Math.abs(locationAfter - locationBefore)).toBeLessThan(15)
-
-    document.dispatchEvent(new PointerEvent('pointerup', {
-      clientX: 365,
-      clientY: 0,
-      bubbles: true
-    }))
-  })
-
-  it('should reset startX/startY after dragStart to prevent accumulated delta', () => {
-    slider = new Tvist(root, {
-      loop: true,
-      drag: true,
-      perPage: 1,
-      speed: 0
-    })
-
-    const container = root.querySelector('.tvist-v1__container') as HTMLElement
-    const initialLocation = getRuntime(slider).engine.location.get()
-
-    // Симулируем pointerdown
-    container.dispatchEvent(new PointerEvent('pointerdown', {
-      clientX: 400,
-      clientY: 0,
-      bubbles: true
-    }))
-
-    // Делаем несколько маленьких движений (меньше MIN_DRAG_DISTANCE = 5px)
-    // Эти движения НЕ должны начать drag, но накапливают delta
-    document.dispatchEvent(new PointerEvent('pointermove', {
-      clientX: 398, // -2px
-      clientY: 0,
-      bubbles: true
-    }))
-
-    // Location НЕ должна измениться, так как drag еще не начался
-    expect(getRuntime(slider).engine.location.get()).toBe(initialLocation)
-
-    document.dispatchEvent(new PointerEvent('pointermove', {
-      clientX: 396, // еще -2px (всего -4px)
-      clientY: 0,
-      bubbles: true
-    }))
-
-    // Location все еще не изменилась
-    expect(getRuntime(slider).engine.location.get()).toBe(initialLocation)
-
-    // Теперь движение, которое превысит MIN_DRAG_DISTANCE
-    // Общий delta от startX будет: 400 - 390 = 10px
-    // Но после dragStart должен быть сброс startX, поэтому следующий delta будет ~0
-    document.dispatchEvent(new PointerEvent('pointermove', {
-      clientX: 390, // еще -6px (всего -10px, превышает MIN_DRAG_DISTANCE)
-      clientY: 0,
-      bubbles: true
-    }))
-
-    // КРИТИЧНО: location должна остаться на месте или измениться минимально
-    // Если startX не сброшен, location скакнет на -10px
-    // Если startX сброшен, location останется ~0 (или изменится на следующем кадре)
-    const locationAfterDragStart = getRuntime(slider).engine.location.get()
-    expect(Math.abs(locationAfterDragStart - initialLocation)).toBeLessThan(2)
-
-    // Следующее движение должно работать нормально
-    document.dispatchEvent(new PointerEvent('pointermove', {
-      clientX: 385, // -5px от предыдущего
-      clientY: 0,
-      bubbles: true
-    }))
-
-    const locationAfterSecondMove = getRuntime(slider).engine.location.get()
-    // Теперь location должна измениться на ~5px
-    expect(Math.abs(locationAfterSecondMove - locationAfterDragStart)).toBeGreaterThan(3)
-    expect(Math.abs(locationAfterSecondMove - locationAfterDragStart)).toBeLessThan(10)
-
-    document.dispatchEvent(new PointerEvent('pointerup', {
-      clientX: 385,
-      clientY: 0,
-      bubbles: true
-    }))
+    document.dispatchEvent(createPointerOrMouseEvent('up', { clientX: 385, clientY: 0 }))
   })
 
   it('should not have visual jump when loopFix is triggered during drag', () => {

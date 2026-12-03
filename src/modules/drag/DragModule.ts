@@ -135,12 +135,6 @@ export function createDragModule(tvist: Tvist, options: TvistOptions): DragModul
 
   let local_holdCaptureTarget: HTMLElement | null = null;
 
-  let local_isFirstMove = true;
-
-  let local_accumulatedDeltaBeforeDragStart: { x: number; y: number } = { x: 0, y: 0 };
-
-  let local_shouldSubtractAccumulatedDelta = false;
-
   let local_lastMoveTime = 0;
 
   let local_baseEvent: DragPoint | null = null;
@@ -634,9 +628,6 @@ export function createDragModule(tvist: Tvist, options: TvistOptions): DragModul
     local_baseEvent = null;
     local_prevBaseEvent = null;
     local_lastMoveTime = 0;
-    local_isFirstMove = true;
-    local_accumulatedDeltaBeforeDragStart = { x: 0, y: 0 };
-    local_shouldSubtractAccumulatedDelta = false;
     local_wasAnimating = tvist.__tvistInternal_engine.__tvistInternal_animator.isAnimating();
     if (local_wasAnimating) {
       local_animationTarget = tvist.__tvistInternal_engine.__tvistInternal_activeIndex;
@@ -660,10 +651,10 @@ export function createDragModule(tvist: Tvist, options: TvistOptions): DragModul
     local_currentX = point.x;
     local_currentY = point.y;
     const isHorizontal = options.direction !== 'vertical';
-    let deltaX = point.x - local_startX;
-    let deltaY = point.y - local_startY;
-    const moveDistance = Math.hypot(deltaX, deltaY);
+    const deltaX = point.x - local_startX;
+    const deltaY = point.y - local_startY;
     if (!local_isDragging) {
+      const moveDistance = Math.hypot(deltaX, deltaY);
       const canStartWithoutThresholdWhenInterruptingAnimation =
         local_wasAnimating && (!read_isLoopEnabled() || read_isLoopWithClonesEnabled());
       // Если пользователь прервал текущий snap-аним, перехватываем drag сразу
@@ -678,12 +669,7 @@ export function createDragModule(tvist: Tvist, options: TvistOptions): DragModul
       const started = local_tryStartDrag(e, point, deltaX, deltaY, isHorizontal, now);
       if (!started) return;
     }
-    if (local_shouldSubtractAccumulatedDelta) {
-      deltaX -= local_accumulatedDeltaBeforeDragStart.x;
-      deltaY -= local_accumulatedDeltaBeforeDragStart.y;
-      local_shouldSubtractAccumulatedDelta = false;
-      local_accumulatedDeltaBeforeDragStart = { x: 0, y: 0 };
-    }
+
     const newPosition = local_computeDragPosition(deltaX, deltaY, isHorizontal);
     tvist.__tvistInternal_engine.__tvistInternal_location.set(newPosition);
 
@@ -737,11 +723,9 @@ export function createDragModule(tvist: Tvist, options: TvistOptions): DragModul
     tvist.__tvistInternal_allowClick = false;
     local_stopMomentum();
     tvist.__tvistInternal_engine.__tvistInternal_animator.stop();
-    local_applyFirstMoveLoopFix(deltaX, deltaY, isHorizontal, point);
+    local_applyFirstMoveLoopFix(isHorizontal ? deltaX : deltaY);
     local_baseEvent = { x: point.x, y: point.y, time: now };
     local_lastMoveTime = now;
-    local_accumulatedDeltaBeforeDragStart = { x: deltaX, y: deltaY };
-    local_shouldSubtractAccumulatedDelta = true;
 
     base.__tvistInternal_emit('dragStart', e);
     tvist.__tvistInternal_root.classList.add(TVIST_CLASSES.dragging);
@@ -751,41 +735,21 @@ export function createDragModule(tvist: Tvist, options: TvistOptions): DragModul
    * Вызывает loopFix перед первым применением transform.
    * Пропускается для маленьких каруселей и marquee-режима.
    */
-  function local_applyFirstMoveLoopFix(
-    deltaX: number,
-    deltaY: number,
-    isHorizontal: boolean,
-    point: {
-      x: number;
-      y: number;
-    }
-  ): void {
-    if (!read_isLoopEnabled() || !local_isFirstMove) return;
+  function local_applyFirstMoveLoopFix(delta: number): void {
+    if (!read_isLoopEnabled() || !local_loopModuleRef?.fix) return;
+
     // При прерывании активной snap-анимации ранний first-move loopFix в режиме
     // loop без клонов может переставить DOM раньше нужного момента, из-за чего
     // визуально "исчезает" крайний слайд. В этом сценарии даём coverage-fix
     // сработать позже, только при реальной необходимости.
     if (local_wasAnimating && !read_isLoopWithClonesEnabled()) {
-      local_isFirstMove = false;
       return;
     }
-    if (local_isMarqueeActive) {
-      local_isFirstMove = false;
-      return;
-    }
-    if (local_shouldSkipLoopDomReorderDuringDrag()) {
-      local_isFirstMove = false;
-      return;
-    }
-    if (!local_loopModuleRef?.fix) return;
-    const delta = isHorizontal ? deltaX : deltaY;
-    const direction = delta > 0 ? 'prev' : 'next';
+    if (local_isMarqueeActive || local_shouldSkipLoopDomReorderDuringDrag()) return;
 
+    const direction = delta > 0 ? 'prev' : 'next';
     local_loopModuleRef.fix({ direction });
-    local_isFirstMove = false;
     local_startPosition = tvist.__tvistInternal_engine.__tvistInternal_location.get();
-    local_startX = point.x;
-    local_startY = point.y;
     local_startIndex = tvist.__tvistInternal_engine.__tvistInternal_index.get();
   }
   /**
@@ -1141,8 +1105,7 @@ export function createDragModule(tvist: Tvist, options: TvistOptions): DragModul
       engine.__tvistInternal_scrollTo(startIndex, false, true);
       return;
     }
-    // Первый move только запускает drag, а loopFix может перебазировать начало.
-    // Для snap важен путь, который действительно прошёл трек с последней базы.
+    // При перестановке слайдов во время драга loopFix может сдвинуть начало отсчёта.
     const dragDistance = engine.__tvistInternal_location.get() - local_startPosition;
     const threshold = Math.max(slideSize * 0.2, 80);
     const flickPower = options.flickPower ?? 600;

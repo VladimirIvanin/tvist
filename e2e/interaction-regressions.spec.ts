@@ -35,7 +35,9 @@ test('native touch allows vertical page scroll after horizontal swipes', async (
     (window as unknown as RegressionWindow).regressionSlider.update();
   });
   const cdp = await page.context().newCDPSession(page);
-  const swipe = async (vertical: boolean) => {
+  const swipe = async (vertical: boolean, expectedShift?: number) => {
+    const start = await trackPosition(page);
+
     await cdp.send('Input.dispatchTouchEvent', {
       type: 'touchStart',
       touchPoints: [{ x: 300, y: 200 }],
@@ -52,9 +54,16 @@ test('native touch allows vertical page scroll after horizontal swipes', async (
       });
       await page.waitForTimeout(20);
     }
+    if (expectedShift !== undefined) {
+      await expect.poll(() => trackPosition(page)).toBeCloseTo(start + expectedShift, 0);
+    }
+
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   };
-  for (let i = 0; i < 3; i++) await swipe(false);
+  await swipe(false, -150);
+  await swipe(false);
+  await swipe(false);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
   expect(
     await page.evaluate(() => (window as unknown as RegressionWindow).regressionSlider.realIndex)
   ).toBeGreaterThan(0);

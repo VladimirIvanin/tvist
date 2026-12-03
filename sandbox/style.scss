@@ -78,7 +78,12 @@ h1 {
     background: transparent;
   }
 
-  .splide__track, .splide__list { height: 100%; }
+  .tvist-v1__track,
+  .tvist-v1__container,
+  .splide__track,
+  .splide__list {
+    height: 100%;
+  }
   .tvist-v1__slide, .splide__slide {
     height: 100%;
     display: flex;

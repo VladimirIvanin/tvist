@@ -262,7 +262,7 @@ describe('LoopModule + DragModule Integration', () => {
         expect(engine.getSlidePosition(last) + engine.getSlideSize(last) + position).toBeGreaterThanOrEqual(width)
         slider.slides.forEach((slide, index) => {
           const realIndex = Number(slide.getAttribute('data-tvist-slide-index'))
-          const expectedPosition = realIndex * step + direction * (distance - 10)
+          const expectedPosition = realIndex * step + direction * distance
           const actualPosition = engine.getSlidePosition(index) + position
           // Перестановка меняет координату только на целое число оборотов.
           // Слайды продолжают двигаться за указателем, без скачка к activeIndex.
