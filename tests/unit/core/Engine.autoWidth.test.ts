@@ -95,7 +95,13 @@ describe('Engine - autoWidth / autoHeight', () => {
   /** Вертикальный autoHeight + нижний peek; размер трека фиксирован для happy-dom. */
   function createVerticalAutoHeightWithBottomPeek(
     slideHeights: number[],
-    opts: { gap: number; trackOuterHeight: number; peekBottom: number }
+    opts: {
+      gap: number
+      trackOuterHeight: number
+      peekBottom: number
+      isNavigation?: boolean
+      perPage?: number
+    }
   ) {
     root = document.createElement('div')
     root.className = TVIST_CLASSES.block
@@ -143,7 +149,9 @@ describe('Engine - autoWidth / autoHeight', () => {
       autoHeight: true,
       gap: opts.gap,
       peek: { bottom: opts.peekBottom },
-      perPage: 1,
+      perPage: opts.perPage ?? 1,
+      isNavigation: opts.isNavigation,
+      arrows: opts.isNavigation,
       speed: 0,
     })
   }
@@ -261,6 +269,40 @@ describe('Engine - autoWidth / autoHeight', () => {
   })
 
   describe('autoHeight', () => {
+    it('disables the next thumbnail arrow when scrolling reaches the end before the last index', () => {
+      const slider = createVerticalAutoHeightWithBottomPeek([120, 120, 120, 120, 120], {
+        gap: 8,
+        trackOuterHeight: 400,
+        peekBottom: 0,
+        isNavigation: true,
+        perPage: 3,
+      })
+
+      try {
+        const nextArrow = root.querySelector<HTMLButtonElement>(`.${TVIST_CLASSES.arrowNext}`)!
+        const prevArrow = root.querySelector<HTMLButtonElement>(`.${TVIST_CLASSES.arrowPrev}`)!
+
+        slider.scrollTo(1, true)
+        expect(nextArrow.disabled).toBe(false)
+
+        nextArrow.click()
+        expect(slider.activeIndex).toBe(2)
+        expect(parseTranslateY(slider.container.style.transform)).toBe(-232)
+        expect(slider.canScrollNext).toBe(false)
+        expect(nextArrow.disabled).toBe(true)
+        expect(prevArrow.disabled).toBe(false)
+
+        slider.scrollTo(4, true)
+        expect(slider.activeIndex).toBe(4)
+        expect(parseTranslateY(slider.container.style.transform)).toBe(-232)
+
+        slider.scrollTo(1, true)
+        expect(nextArrow.disabled).toBe(false)
+      } finally {
+        slider.destroy()
+      }
+    })
+
     it('should not set height on slides when autoHeight: true and direction vertical', () => {
       const slideHeights = [100, 180, 140]
       createSliderWithAutoHeight(slideHeights)

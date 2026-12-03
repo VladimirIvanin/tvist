@@ -371,10 +371,13 @@ export function createEngine(tvist: Tvist, options: TvistOptions): Engine {
       ? local_tvist.__tvistInternal_slides.length - 1
       : layout.__tvistInternal_getEndIndex();
     if (local_index.get() >= limit) return false;
-    // В center и autoSize режимах граница определяется только по индексу:
-    // center: translate не совпадает с getMaxScrollPosition
-    // autoSize: несколько индексов могут сходиться к одной translate (clamp к maxScroll)
-    if (layout.__tvistInternal_isCenterMode() || layout.__tvistInternal_isAutoSize()) return true;
+
+    if (layout.__tvistInternal_isCenterMode()) return true;
+    if (layout.__tvistInternal_isAutoSize()) {
+      const trimsNavigation = local_options.isNavigation && local_options.peekTrim !== false;
+      if (!trimsNavigation) return true;
+    }
+
     // Нет осмысленного диапазона (тесты без layout, нулевые размеры) — только индекс
     if (!local_hasScrollRange()) return true;
     // Сверка с фактической позицией: при slideMinWidth / рассинхроне после drag
