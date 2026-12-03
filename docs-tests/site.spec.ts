@@ -80,6 +80,48 @@ test('варианты на страницах сохраняют отдельн
   await expect(page.locator('.demo-card')).toHaveCount(7)
 })
 
+test('страница marquee показывает живой слайдер и код из руководства', async ({ page }) => {
+  await page.goto('examples/marquee.html')
+  const demo = page.frameLocator('#demo-frame-marquee')
+  await expect(demo.locator('.tvist-v1__slide--active')).toBeVisible()
+  await expect(page.locator('#базовый-пример + pre')).toContainText('marquee: true')
+})
+
+test('лента сохраняет захваченный слайд, интервалы и паузу при смене направления', async ({ page }) => {
+  await page.goto('preview.html?id=marquee')
+  const root = page.locator('.tvist-v1')
+  await root.hover()
+  const slide = root.locator('.tvist-v1__slide').nth(1)
+  const index = await slide.getAttribute('data-tvist-slide-index')
+  const grabbed = root.locator(`[data-tvist-slide-index="${index}"]`)
+  const box = (await grabbed.boundingBox())!
+  const start = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  const track = (await root.boundingBox())!
+
+  await page.mouse.move(start, y)
+  await page.mouse.down()
+  for (const x of [track.x + track.width - 4, track.x + 4, start]) {
+    await page.mouse.move(x, y, { steps: 8 })
+    const position = (await grabbed.boundingBox())!
+    expect(Math.abs(position.x + position.width / 2 - x)).toBeLessThan(1)
+    const gaps = await root.locator('.tvist-v1__slide').evaluateAll(slides => {
+      const rects = slides.map(slide => slide.getBoundingClientRect())
+      return rects.slice(1).map((rect, i) => rect.left - rects[i]!.right)
+    })
+    for (const gap of gaps) expect(gap).toBeCloseTo(16)
+  }
+
+  await page.mouse.move(start, track.y + track.height + 5)
+  const isPaused = () => root.evaluate(el => (el as TvistRootElement).tvistInstance!.marquee!.isPaused())
+  expect(await isPaused()).toBe(true)
+  await page.mouse.move(start, y)
+  await page.mouse.up()
+  expect(await isPaused()).toBe(true)
+  await page.mouse.move(start, track.y + track.height + 5)
+  expect(await isPaused()).toBe(false)
+})
+
 test('пример навигации создаёт стрелки и пагинацию без разметки управления', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))

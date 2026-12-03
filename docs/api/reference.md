@@ -113,7 +113,7 @@ const slider = new Tvist('.slider', {
 
 ## option:holdToPause
 
-Удержание приостанавливает autoplay и при настройке `video.pauseOnHold` — видео. Помимо событий экземпляра на слайде отправляются DOM-события из `TVIST_DOM_EVENTS` с `detail: { index, pointerType }`, без всплытия.
+Чтобы приостановить автопрокрутку слайдов и воспроизведение HTML-видео на время нажатия, включите `holdToPause: true`. Пауза начинается через 400 мс и заканчивается при отпускании. Порог задаёт `holdToPause.threshold`. С настройкой `video.pauseOnHold: false` видео продолжает играть. Короткий клик по кадру переключает воспроизведение при `video.pauseOnClick: true` для HTML-видео без `controls`. Помимо событий экземпляра на слайде отправляются DOM-события из `TVIST_DOM_EVENTS` с `detail: { index, pointerType }`, без всплытия.
 
 [Пример историй](/examples/stories).
 

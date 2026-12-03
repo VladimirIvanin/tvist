@@ -25,7 +25,8 @@ const VIDEO_DEFAULTS: Required<VideoOptions> = {
   playsinline: true,
   pauseOnLeave: true,
   resetOnLeave: false,
-  pauseOnHold: false,
+  pauseOnHold: true,
+  pauseOnClick: false,
 };
 /** Запись о видео на слайде */
 interface VideoEntry {
@@ -52,11 +53,6 @@ function normalizeVideoOptions(raw: TvistOptions['video']): Required<VideoOption
     options[key] = raw[key] ?? VIDEO_DEFAULTS[key];
   }
   return options;
-}
-function isHoldToPauseEnabled(raw: TvistOptions['holdToPause']): boolean {
-  if (!raw) return false;
-  if (raw === true) return true;
-  return raw.enabled !== false;
 }
 // ==================== Утилиты iframe ====================
 const YOUTUBE_REGEX = /(?:youtube\.com\/embed\/|youtube-nocookie\.com\/embed\/)/i;
@@ -195,7 +191,8 @@ export function createVideoModule(tvist: Tvist, options: TvistOptions): VideoMod
   /** Видео поставлено на паузу из-за невидимости */
   let local_pausedByVisibility = false;
   /** Видео поставлено на паузу из-за long press */
-  let local_pausedByHold = false;
+  let local_videoPausedByHold: HTMLVideoElement | null = null;
+  let local_suppressClickForVideo: HTMLVideoElement | null = null;
   /** HTML-video на паузе из-за autoplay pauseOnHover (root mouseenter) */
   let local_pausedByAutoplayHover = false;
 
@@ -218,6 +215,8 @@ export function createVideoModule(tvist: Tvist, options: TvistOptions): VideoMod
   function local_destroy(): void {
     base.__tvistInternal_off('autoplayHoverPause', local_onAutoplayHoverPause);
     base.__tvistInternal_off('autoplayHoverResume', local_onAutoplayHoverResume);
+    local_videoPausedByHold = null;
+    local_suppressClickForVideo = null;
     local_stopProgressTracking();
     local_deactivateAll();
     local_cleanupVideoListeners();
@@ -385,6 +384,26 @@ export function createVideoModule(tvist: Tvist, options: TvistOptions): VideoMod
       base.__tvistInternal_resources.__tvistInternal_listen(video, event, handler);
       entry.handlers.set(event, handler);
     };
+    const clearHold = () => {
+      local_suppressClickForVideo = null;
+    };
+    if ('PointerEvent' in window) {
+      addHandler('pointerdown', clearHold);
+    } else {
+      addHandler('touchstart', clearHold);
+      addHandler('mousedown', clearHold);
+    }
+    addHandler('click', (event) => {
+      if (!local_config?.pauseOnClick || video.controls || event.defaultPrevented) return;
+      if (!tvist.__tvistInternal_allowClick || local_suppressClickForVideo === video) return;
+      if (video !== local_getActiveVideo()) return;
+
+      if (video.paused) {
+        local_safePlay(video);
+      } else {
+        video.pause();
+      }
+    });
     // loadedmetadata — видео готово
     addHandler('loadedmetadata', () => {
       emitVideoEvent('videoReady');
@@ -519,7 +538,8 @@ export function createVideoModule(tvist: Tvist, options: TvistOptions): VideoMod
     video.muted = local_muted;
     const doPlay = () => {
       if (requireActive && local_config?.pauseOnLeave && video !== local_getActiveVideo()) return;
-      if (local_pausedByVisibility || local_pausedByHold || local_pausedByAutoplayHover) return;
+      if (local_pausedByVisibility || local_pausedByAutoplayHover) return;
+      if (local_videoPausedByHold === video) return;
       video.play().catch((error: DOMException) => {
         if (error.name !== 'AbortError') {
           console.warn('Tvist VideoModule: playback failed:', error.message);
@@ -683,7 +703,6 @@ export function createVideoModule(tvist: Tvist, options: TvistOptions): VideoMod
   function local_resumeFromVisibility(): void {
     if (!local_pausedByVisibility) return;
     local_pausedByVisibility = false;
-    local_pausedByHold = false;
     if (!local_config?.autoplay) return;
     const video = local_getActiveVideo();
     if (video?.paused) local_safePlay(video);
@@ -743,22 +762,22 @@ export function createVideoModule(tvist: Tvist, options: TvistOptions): VideoMod
    * Работает только для HTML video на активном слайде.
    */
   function local_pauseActiveForHold(): void {
-    if (!local_config?.pauseOnHold) return;
     const video = local_getActiveVideo();
-    if (video && !video.paused) {
-      local_pausedByHold = true;
-      video.pause();
-    }
+    local_suppressClickForVideo = video ?? null;
+    if (!local_config?.pauseOnHold || !video || video.paused) return;
+
+    local_videoPausedByHold = video;
+    video.pause();
   }
   /**
    * Возобновить активное видео после long press.
    */
   function local_resumeActiveAfterHold(): void {
-    if (!local_config?.pauseOnHold || !local_pausedByHold) return;
-    local_pausedByHold = false;
-    if (!local_config.autoplay) return;
-    const video = local_getActiveVideo();
-    if (video?.paused) local_safePlay(video);
+    const video = local_videoPausedByHold;
+    local_videoPausedByHold = null;
+    if (video && video === local_getActiveVideo() && video.paused) {
+      local_safePlay(video);
+    }
   }
   /**
    * Публичное API — получить объект с методами.
@@ -808,13 +827,6 @@ export function createVideoModule(tvist: Tvist, options: TvistOptions): VideoMod
   };
   local_config = normalizeVideoOptions(options.video);
   if (local_config) {
-    if (
-      isHoldToPauseEnabled(options.holdToPause) &&
-      (options.video === true ||
-        (typeof options.video === 'object' && options.video.pauseOnHold === undefined))
-    ) {
-      local_config.pauseOnHold = true;
-    }
     local_muted = local_config.muted;
   }
   return component;

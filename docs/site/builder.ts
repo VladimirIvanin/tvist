@@ -29,7 +29,7 @@ const groups: Array<[string, string[]]> = [
 
 const aliases: Record<string, Array<[string, string]>> = {
   autoplay: [['delay', 'number'], ['pauseOnHover', 'boolean'], ['pauseOnFocus', 'boolean'], ['pauseOnInteraction', 'boolean'], ['disableOnInteraction', 'boolean'], ['waitForVideo', 'boolean']],
-  video: [['autoplay', 'boolean'], ['muted', 'boolean'], ['loop', 'boolean'], ['playsinline', 'boolean'], ['pauseOnLeave', 'boolean'], ['resetOnLeave', 'boolean'], ['pauseOnHold', 'boolean']],
+  video: [['autoplay', 'boolean'], ['muted', 'boolean'], ['loop', 'boolean'], ['playsinline', 'boolean'], ['pauseOnLeave', 'boolean'], ['resetOnLeave', 'boolean'], ['pauseOnHold', 'boolean'], ['pauseOnClick', 'boolean']],
   center: [['active', 'boolean'], ['focus', 'boolean'], ['justify', 'boolean']],
   loop: [['enabled', 'boolean'], ['withClones', 'boolean']],
   visibility: [['pauseAutoplay', 'boolean'], ['pauseMarquee', 'boolean'], ['threshold', 'number']],

@@ -76,7 +76,7 @@ Long press удержание можно включить отдельной о�
 const slider = new Tvist('.tvist-v1', {
   holdToPause: {
     enabled: true,
-    threshold: 100, // по умолчанию 100 мс; можно увеличить для менее чувствительного hold
+    threshold: 400, // через 400 мс удержание приостановит автопрокрутку
     root: 'slider', // 'slider' | 'container' | HTMLElement
     exclude: '[data-tvist-no-hold]',
     cancelOnDrag: true,

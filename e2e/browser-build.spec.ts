@@ -823,3 +823,49 @@ for (const effect of ['fade', 'cube'] as const) {
     }
   });
 }
+
+test('video distinguishes short clicks from a temporary hold during manual playback', async ({ page }) => {
+  const frame = await isolatedFrame(page);
+  await frame.addScriptTag({ path: bundlePath('tvist.min.js') });
+  await createSlider(frame, { holdToPause: true });
+  const root = frame.locator('#browser-slider');
+
+  await root.evaluate(async (element) => {
+    const slider = (element as HTMLElement & { tvistInstance: Tvist }).tvistInstance;
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d')!;
+    const video = document.createElement('video');
+    slider.slides[0]!.replaceChildren(video);
+    video.srcObject = canvas.captureStream(10);
+    setInterval(() => context.fillRect(0, 0, canvas.width, canvas.height), 100);
+    slider.updateOptions({ video: { autoplay: false } });
+    await video.play();
+  });
+
+  const video = root.locator('video');
+  await video.click({ delay: 120 });
+  await expect(video).toHaveJSProperty('paused', false);
+
+  await root.evaluate((element) => {
+    const slider = (element as HTMLElement & { tvistInstance: Tvist }).tvistInstance;
+    slider.updateOptions({ video: { autoplay: false, pauseOnClick: true } });
+  });
+  await page.mouse.down();
+  await expect(video).toHaveJSProperty('paused', true);
+  await page.mouse.up();
+  await expect(video).toHaveJSProperty('paused', false);
+
+  await video.click();
+  await expect(video).toHaveJSProperty('paused', true);
+  await video.click({ delay: 500 });
+  await expect(video).toHaveJSProperty('paused', true);
+  await video.click();
+  await expect(video).toHaveJSProperty('paused', false);
+
+  await root.evaluate((element) => {
+    const slider = (element as HTMLElement & { tvistInstance: Tvist }).tvistInstance;
+    slider.updateOptions({ video: { autoplay: false, pauseOnHold: false, pauseOnClick: true } });
+  });
+  await video.click({ delay: 500 });
+  await expect(video).toHaveJSProperty('paused', false);
+});

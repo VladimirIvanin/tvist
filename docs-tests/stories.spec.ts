@@ -52,7 +52,7 @@ test('истории переключаются тапом, а удержани�
   await expect(card.locator('.stories-progress__fill').first()).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)')
 
   await page.mouse.down()
-  await page.clock.runFor(150)
+  await page.clock.runFor(450)
   await expect(page.locator('.stories-shell')).toHaveClass(/hold-paused/)
   const activeFill = card.locator('.stories-progress__fill').nth(1)
   const heldProgress = await activeFill.getAttribute('style')
@@ -68,13 +68,50 @@ test('истории переключаются тапом, а удержани�
   await page.locator('.demo-motion-toggle').click()
   await page.mouse.move(x, y)
   await page.mouse.down()
-  await page.clock.runFor(150)
+  await page.clock.runFor(450)
   await page.mouse.up()
   await expect(page.locator('.demo-motion-toggle')).toHaveText('Воспроизвести')
   await page.locator('[data-story-group="1"]').click()
   await expect(page.locator('.stories-status')).toHaveText('Саша · история 1 из 2')
   await page.clock.runFor(4000)
   await expect(page.locator('.stories-status')).toHaveText('Саша · история 1 из 2')
+})
+
+test('при переходе вперёд сегменты историй заполняются один раз и остаются полными', async ({ page }) => {
+  await page.clock.install()
+  await page.goto('preview.html?id=stories')
+  const fills = page.locator('.stories-inner').first().locator('.stories-progress__fill')
+  await expect(fills).toHaveCount(3)
+
+  const resets = await page.evaluateHandle(() => {
+    const fills = document.querySelector('.stories-inner')!.querySelectorAll('.stories-progress__fill')
+    const values = () => Array.from(fills, el => new DOMMatrix(getComputedStyle(el).transform).m11)
+    const decreases: { segment: number; before: number; after: number }[] = []
+    let previous = values()
+    const observer = new MutationObserver(() => {
+      const current = values()
+      current.forEach((value, index) => {
+        const before = previous[index]!
+        if (value < before) decreases.push({ segment: index, before, after: value })
+      })
+      previous = current
+    })
+    for (const fill of fills) observer.observe(fill, { attributes: true, attributeFilter: ['style'] })
+    return decreases
+  })
+
+  await page.clock.runFor(1500)
+  await page.locator('[data-story-next]').click()
+  await page.clock.runFor(6500)
+  await expect(page.locator('.stories-status')).toHaveText('Саша · история 1 из 2')
+  expect(await resets.jsonValue()).toEqual([])
+  for (const fill of await fills.all()) await expect(fill).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)')
+
+  await page.locator('[data-story-next]').click()
+  await page.clock.runFor(500)
+  await page.locator('[data-story-group="2"]').click()
+  const outgoingFill = page.locator('.stories-inner').nth(1).locator('.stories-progress__fill').last()
+  await expect(outgoingFill).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)')
 })
 
 test('автопрокрутка ведёт через группы до конца, скрытые истории ждут, повтор начинается с первой', async ({ page }) => {

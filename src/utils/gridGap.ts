@@ -18,6 +18,11 @@ export function gapCssForMargin(value: string | number | undefined): string {
   return toCssValue(value)
 }
 
+/** В бегущей строке последний слайд может стать соседом первого при следующем кадре. */
+export function hasTrailingGap(options: TvistOptions, index: number, slideCount: number): boolean {
+  return Boolean(options.marquee) || index < slideCount - 1
+}
+
 /**
  * Читает вычисленный браузером margin в пикселях с элемента.
  * Используется как fallback для редких CSS-единиц (vw, vh и т.д.).

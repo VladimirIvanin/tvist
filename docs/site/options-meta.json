@@ -405,8 +405,14 @@
         {
           "name": "pauseOnHold",
           "type": "boolean",
-          "description": "Ставить активное видео на паузу во время long press и продолжать после отпускания",
-          "default": "true (если включен holdToPause), иначе false"
+          "description": "При удержании слайда временно приостанавливать играющее HTML-видео.\nРаспознавание удержания включает опция слайдера `holdToPause`.",
+          "default": "true"
+        },
+        {
+          "name": "pauseOnClick",
+          "type": "boolean",
+          "description": "Переключать паузу коротким кликом по активному HTML-видео без атрибута controls.\nУ видео с controls кликами управляет встроенный плеер браузера.",
+          "default": "false"
         }
       ]
     },
@@ -414,7 +420,7 @@
       "name": "holdToPause",
       "type": "boolean | HoldToPauseOptions",
       "default": "undefined",
-      "description": "Удержание для сценариев историй:\n- `false` / `undefined` — выключено (по умолчанию)\n- `true` — включено с дефолтными настройками\n- `HoldToPauseOptions` — полный контроль",
+      "description": "Приостановить автопрокрутку и играющее HTML-видео, пока пользователь держит\nкнопку мыши или палец на слайде. По умолчанию удержание распознаётся через 400 мс.\n- `false` / `undefined` — выключено (по умолчанию)\n- `true` — включено с дефолтными настройками\n- `HoldToPauseOptions` — полный контроль",
       "nested": [
         {
           "name": "enabled",
@@ -425,8 +431,8 @@
         {
           "name": "threshold",
           "type": "number",
-          "description": "Порог удержания в миллисекундах.\nДефолт при отсутствии поля — `HOLD_TO_PAUSE_DEFAULT_THRESHOLD_MS` из `core/constants`.",
-          "default": "100"
+          "description": "Минимальная длительность нажатия до паузы, в миллисекундах.",
+          "default": "400"
         },
         {
           "name": "root",

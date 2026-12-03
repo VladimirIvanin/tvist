@@ -26,7 +26,7 @@
 const slider = new Tvist('.tvist-v1', {
   holdToPause: {
     enabled: true,
-    threshold: 100,
+    threshold: 400,
     root: 'slider',
     exclude: '[data-tvist-no-hold]',
     cancelOnDrag: true,

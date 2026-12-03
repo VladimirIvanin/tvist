@@ -179,10 +179,18 @@ export interface VideoOptions {
   resetOnLeave?: boolean;
 
   /**
-   * Ставить активное видео на паузу во время long press и продолжать после отпускания
-   * @default true (если включен holdToPause), иначе false
+   * При удержании слайда временно приостанавливать играющее HTML-видео.
+   * Распознавание удержания включает опция слайдера `holdToPause`.
+   * @default true
    */
   pauseOnHold?: boolean;
+
+  /**
+   * Переключать паузу коротким кликом по активному HTML-видео без атрибута controls.
+   * У видео с controls кликами управляет встроенный плеер браузера.
+   * @default false
+   */
+  pauseOnClick?: boolean;
 }
 
 /**
@@ -196,9 +204,8 @@ export interface HoldToPauseOptions {
   enabled?: boolean;
 
   /**
-   * Порог удержания в миллисекундах.
-   * Дефолт при отсутствии поля — `HOLD_TO_PAUSE_DEFAULT_THRESHOLD_MS` из `core/constants`.
-   * @default 100
+   * Минимальная длительность нажатия до паузы, в миллисекундах.
+   * @default 400
    */
   threshold?: number;
 
@@ -663,7 +670,8 @@ export interface TvistOptions {
   video?: boolean | VideoOptions;
 
   /**
-   * Удержание для сценариев историй:
+   * Приостановить автопрокрутку и играющее HTML-видео, пока пользователь держит
+   * кнопку мыши или палец на слайде. По умолчанию удержание распознаётся через 400 мс.
    * - `false` / `undefined` — выключено (по умолчанию)
    * - `true` — включено с дефолтными настройками
    * - `HoldToPauseOptions` — полный контроль

@@ -152,8 +152,16 @@ function cleanExampleMarkdown(source: string): string {
   let legacyDemoDepth = 0
   for (const line of lines) {
     const trimmed = line.trim()
-    if (/^```/.test(trimmed)) { fence = !fence; continue }
-    if (!fence && (/^<div\s+ref=/.test(trimmed) || legacyDemoDepth > 0)) {
+    if (/^```/.test(trimmed)) {
+      fence = !fence
+      cleaned.push(line)
+      continue
+    }
+    if (fence) {
+      cleaned.push(line)
+      continue
+    }
+    if (/^<div\s+ref=/.test(trimmed) || legacyDemoDepth > 0) {
       if (legacyDemoDepth === 0) {
         const ref = trimmed.match(/\bref="([^"]+)"/)?.[1]
         const id = ref && inlineDemos[ref]
@@ -162,7 +170,7 @@ function cleanExampleMarkdown(source: string): string {
       legacyDemoDepth += (line.match(/<div\b/g) || []).length - (line.match(/<\/div>/g) || []).length
       continue
     }
-    if (fence || /^#\s/.test(trimmed) || /^#{2,3}\s+(?:Код примера|HTML|CSS|JavaScript)$/.test(trimmed) || /^\*\*(?:HTML|CSS|JavaScript):\*\*/.test(trimmed)) continue
+    if (/^#\s/.test(trimmed)) continue
     cleaned.push(line)
   }
   return cleaned.join('\n')

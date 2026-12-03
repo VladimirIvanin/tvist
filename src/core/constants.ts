@@ -88,7 +88,7 @@ export const TVIST_DOM_EVENTS = {
  * Дефолтный порог удержания `holdToPause` в миллисекундах (если в опциях не задан `threshold`).
  * Используется модулем `DragModule`.
  */
-export const HOLD_TO_PAUSE_DEFAULT_THRESHOLD_MS = 100
+export const HOLD_TO_PAUSE_DEFAULT_THRESHOLD_MS = 400
 
 /**
  * SVG иконки для кнопок навигации.

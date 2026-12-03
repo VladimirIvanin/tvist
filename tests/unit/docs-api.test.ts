@@ -84,7 +84,7 @@ describe('Tvist reference contract', () => {
       metadata.options
         .find((entry) => entry.name === 'holdToPause')
         ?.nested?.find((entry) => entry.name === 'threshold')?.default
-    ).toBe('100');
+    ).toBe('400');
     expect(
       metadata.options
         .find((entry) => entry.name === 'scrollbar')

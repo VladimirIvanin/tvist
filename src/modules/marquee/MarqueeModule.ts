@@ -11,7 +11,8 @@
 import { createComponent, type Component } from '../Component';
 import type { TvistRuntime as Tvist } from '../../core/runtime';
 import type { TvistOptions } from '../../core/types';
-import { gapCssForMargin } from '../../utils/gridGap';
+
+type PauseReason = 'manual' | 'hover' | 'drag';
 
 /** Internal component; state lives in this factory's closure. */
 export interface MarqueeModule extends Component {
@@ -42,11 +43,11 @@ export interface MarqueeModule extends Component {
   /**
    * Пауза marquee
    */
-  pause(): void;
+  pause(reason?: PauseReason): void;
   /**
    * Возобновление marquee
    */
-  resume(): void;
+  resume(reason?: PauseReason): void;
   /**
    * Обработка resize
    */
@@ -84,7 +85,7 @@ export function createMarqueeModule(tvist: Tvist, options: TvistOptions): Marque
 
   let local_rafId: number | null = null;
 
-  let local_paused = false;
+  const pauseReasons = new Set<PauseReason>();
 
   let local_stopped = false;
 
@@ -123,17 +124,12 @@ export function createMarqueeModule(tvist: Tvist, options: TvistOptions): Marque
       // Обновляем опции через updateOptions для корректной инициализации всех модулей
       tvist.__tvistInternal_updateOptions({ loop: true });
     }
-    // Исправляем gap у последнего слайда
-    local_fixLastSlideGap();
     // Вычисляем общий размер
     local_calculateTotalSize();
     // Отключаем стандартную анимацию Engine
     tvist.__tvistInternal_engine.__tvistInternal_animator.stop();
     // Настраиваем события
     local_setupEvents();
-    // Подписываемся на события драга для паузы/возобновления
-    base.__tvistInternal_on('dragStart', () => local_pause());
-    base.__tvistInternal_on('dragEnd', () => local_resume());
     // Запускаем marquee
     local_start();
   }
@@ -141,8 +137,7 @@ export function createMarqueeModule(tvist: Tvist, options: TvistOptions): Marque
   function local_destroy(): void {
     local_stop();
     local_detachHoverEvents();
-    base.__tvistInternal_off('dragStart');
-    base.__tvistInternal_off('dragEnd');
+    pauseReasons.clear();
   }
 
   function local_shouldBeActive(): boolean {
@@ -175,6 +170,7 @@ export function createMarqueeModule(tvist: Tvist, options: TvistOptions): Marque
       else if (wasActive && !isNowActive) {
         local_stop();
         local_detachHoverEvents();
+        pauseReasons.clear();
         local_stopped = true;
       }
       // Если marquee остается включенным (но изменились параметры)
@@ -197,6 +193,7 @@ export function createMarqueeModule(tvist: Tvist, options: TvistOptions): Marque
     ) {
       if (local_shouldBeActive()) {
         local_detachHoverEvents();
+        if (!newOptions.marquee.pauseOnHover) local_resume('hover');
         local_setupEvents();
       }
     }
@@ -206,25 +203,8 @@ export function createMarqueeModule(tvist: Tvist, options: TvistOptions): Marque
    */
   function local_onUpdate(): void {
     if (local_shouldBeActive()) {
-      local_fixLastSlideGap();
       local_calculateTotalSize();
     }
-  }
-  /**
-   * Исправляет отсутствующий gap у последнего слайда
-   * В режиме Marquee нам нужен gap после КАЖДОГО слайда для бесшовного цикла
-   */
-  function local_fixLastSlideGap(): void {
-    const gapCss = gapCssForMargin(options.gap);
-    if (!gapCss) return;
-    const slides = tvist.__tvistInternal_slides;
-    if (slides.length === 0) return;
-    // Engine убирает margin у последнего слайда.
-    // Нам нужно, чтобы у ВСЕХ слайдов был margin, так как они зациклены.
-    const lastSlide = slides[slides.length - 1];
-    if (!lastSlide) return;
-    const property = options.direction === 'vertical' ? 'marginBottom' : 'marginRight';
-    if (!lastSlide.style[property]) lastSlide.style[property] = gapCss;
   }
   /**
    * Вычисляет общий размер всех слайдов
@@ -259,8 +239,8 @@ export function createMarqueeModule(tvist: Tvist, options: TvistOptions): Marque
    * Подключение hover событий
    */
   function local_attachHoverEvents(): void {
-    local_mouseEnterHandler = () => local_pause();
-    local_mouseLeaveHandler = () => local_resume();
+    local_mouseEnterHandler = () => local_pause('hover');
+    local_mouseLeaveHandler = () => local_resume('hover');
     base.__tvistInternal_resources.__tvistInternal_listen(
       tvist.__tvistInternal_root,
       'mouseenter',
@@ -297,7 +277,7 @@ export function createMarqueeModule(tvist: Tvist, options: TvistOptions): Marque
   function local_start(): void {
     if (local_stopped) return;
     local_stop(); // Очищаем предыдущий RAF
-    local_paused = false;
+    pauseReasons.delete('manual');
     local_lastTimestamp = null;
     const animate = (timestamp: number) => {
       if (local_stopped) return;
@@ -306,7 +286,7 @@ export function createMarqueeModule(tvist: Tvist, options: TvistOptions): Marque
       const deltaTime = (timestamp - local_lastTimestamp) / 1000; // в секундах
       local_lastTimestamp = timestamp;
       // Обновляем позицию если не на паузе
-      if (!local_paused) {
+      if (pauseReasons.size === 0) {
         local_updatePosition(deltaTime);
       }
       // Продолжаем анимацию
@@ -366,10 +346,11 @@ export function createMarqueeModule(tvist: Tvist, options: TvistOptions): Marque
   /**
    * Пауза marquee
    */
-  function local_pause(): void {
+  function local_pause(reason: PauseReason = 'manual'): void {
     if (!local_shouldBeActive()) return;
-    if (!local_paused) {
-      local_paused = true;
+    const wasRunning = pauseReasons.size === 0;
+    pauseReasons.add(reason);
+    if (wasRunning) {
       // Синхронизируем engine.location с визуальной позицией marquee.
       // MarqueeModule управляет transform напрямую, engine.location может быть рассинхронизирован.
       // При паузе (например, для drag) нужно чтобы engine.location отражал реальную позицию.
@@ -382,13 +363,13 @@ export function createMarqueeModule(tvist: Tvist, options: TvistOptions): Marque
   /**
    * Возобновление marquee
    */
-  function local_resume(): void {
+  function local_resume(reason: PauseReason = 'manual'): void {
     if (!local_shouldBeActive()) return;
-    if (local_paused && !local_stopped) {
+    const wasPausedForReason = pauseReasons.delete(reason);
+    if (wasPausedForReason && pauseReasons.size === 0 && !local_stopped) {
       // Синхронизируем currentPosition с engine.location
       // (после drag/snap engine.location мог измениться)
       local_currentPosition = -tvist.__tvistInternal_engine.__tvistInternal_location.get();
-      local_paused = false;
       local_lastTimestamp = null; // Сбрасываем timestamp для корректного deltaTime
       base.__tvistInternal_emit('marqueeResume');
     }
@@ -440,8 +421,8 @@ export function createMarqueeModule(tvist: Tvist, options: TvistOptions): Marque
       },
       pause: () => local_pause(),
       resume: () => local_resume(),
-      isRunning: () => local_rafId !== null && !local_paused,
-      isPaused: () => local_paused,
+      isRunning: () => local_rafId !== null && pauseReasons.size === 0,
+      isPaused: () => pauseReasons.size > 0,
       isStopped: () => local_stopped,
       setSpeed: (speed: number) => {
         local_speed = speed;

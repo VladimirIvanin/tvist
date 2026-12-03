@@ -379,6 +379,42 @@ test('loop may be toggled at runtime without disabling arrows', async ({ page })
   await expect(page.locator('.tvist-v1__arrow--next')).toBeEnabled();
 });
 
+test('a mouse drag ends on its own slider when released over another frame', async ({ page }) => {
+  await page.goto('/');
+  await page.setContent(`
+    <iframe title="First slider" src="/" width="440" height="500"></iframe>
+    <iframe title="Second slider" src="/" width="440" height="500"></iframe>
+  `);
+
+  const first = page.frameLocator('[title="First slider"]').getByTestId('slider-basic');
+  const second = page.frameLocator('[title="Second slider"]').getByTestId('slider-basic');
+  await expect(first).toHaveClass(/--created/);
+  await expect(second).toHaveClass(/--created/);
+  const firstBox = (await first.boundingBox())!;
+  const secondBox = (await second.boundingBox())!;
+  const firstX = firstBox.x + firstBox.width / 2;
+  const secondX = secondBox.x + secondBox.width / 2;
+  const y = firstBox.y + firstBox.height / 3;
+  const secondTrack = second.locator('.tvist-v1__container');
+  const initialTransform = await secondTrack.evaluate((el) => getComputedStyle(el).transform);
+
+  await page.mouse.move(firstX, y);
+  await page.mouse.down();
+  await page.mouse.move(secondX, y, { steps: 12 });
+  await expect(first).toHaveClass(/--dragging/);
+  await expect(second).not.toHaveClass(/--dragging/);
+  expect(await secondTrack.evaluate((el) => getComputedStyle(el).transform)).toBe(initialTransform);
+  await page.mouse.up();
+  await expect(first).not.toHaveClass(/--dragging/);
+
+  await page.mouse.down();
+  await page.mouse.move(firstX, y, { steps: 12 });
+  await expect(second).toHaveClass(/--dragging/);
+  await expect(first).not.toHaveClass(/--dragging/);
+  await page.mouse.up();
+  await expect(second).not.toHaveClass(/--dragging/);
+});
+
 test('release above an arrow leaves no sticky drag', async ({ page }) => {
   await mountRegressionSlider(page, { arrows: true });
   await page.mouse.move(300, 60);

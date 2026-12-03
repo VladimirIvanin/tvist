@@ -9,7 +9,7 @@ import { Animator } from './Animator';
 import { TVIST_CLASSES } from './constants';
 import type { TvistRuntime as Tvist } from './runtime';
 import type { TvistOptions } from './types';
-import { gapCssForMargin } from '../utils/gridGap';
+import { gapCssForMargin, hasTrailingGap } from '../utils/gridGap';
 /** Internal component; state lives in this factory's closure. */
 export interface Engine {
   readonly __tvistInternal_location: Vector1D;
@@ -203,9 +203,10 @@ export function createEngine(tvist: Tvist, options: TvistOptions): Engine {
   function local_updateAfterReorder(previousSlides: readonly HTMLElement[]): void {
     const gap = gapCssForMargin(local_options.gap);
     const vertical = local_options.direction === 'vertical';
-    local_tvist.__tvistInternal_slides.forEach((slide, index) => {
-      slide.style[vertical ? 'marginBottom' : 'marginRight'] =
-        index === local_tvist.__tvistInternal_slides.length - 1 ? '' : gap;
+    const slides = local_tvist.__tvistInternal_slides;
+    slides.forEach((slide, index) => {
+      const margin = hasTrailingGap(local_options, index, slides.length) ? gap : '';
+      slide.style[vertical ? 'marginBottom' : 'marginRight'] = margin;
     });
     if (layout.__tvistInternal_isAutoSize()) {
       const sizes = new Map(

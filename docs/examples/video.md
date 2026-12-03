@@ -44,7 +44,8 @@ const slider = new Tvist('.tvist-v1', {
     playsinline: true,    // playsinline для iOS (default: true)
     pauseOnLeave: true,   // пауза при уходе со слайда (default: true)
     resetOnLeave: false,  // сбрасывать на начало (default: false)
-    pauseOnHold: true,    // пауза во время long press (default: true при holdToPause)
+    pauseOnHold: true,    // приостанавливать видео, когда слайдер распознал удержание
+    pauseOnClick: false,  // короткий клик по кадру сохраняет состояние видео
   }
 })
 ```
@@ -121,19 +122,25 @@ slider.on('slideChangeStart', () => {
 })
 ```
 
-## Пауза видео на удержании
+## Клик и удержание
+
+В примере короткий клик по кадру сохраняет состояние видео. Кнопка воспроизведения переключает паузу. Чтобы короткий клик по самому видео тоже переключал паузу, задайте `video.pauseOnClick: true`. Повторный клик продолжит воспроизведение.
+
+Опция слайдера `holdToPause` включает временную паузу при удержании. Нажмите на слайд и держите кнопку мыши или палец 400 мс. Автопрокрутка слайдов и играющее HTML-видео приостановятся до отпускания. Ролик, который уже стоял на паузе, останется на паузе.
 
 ```js
 const slider = new Tvist('.tvist-v1', {
-  holdToPause: true,
+  holdToPause: { threshold: 400 },
   video: {
     pauseOnHold: true,
-  },
-  autoplay: {
-    waitForVideo: true,
+    pauseOnClick: false,
   },
 })
 ```
+
+По умолчанию распознавание удержания выключено. Чтобы включить его со стандартным порогом 400 мс, достаточно `holdToPause: true`. Чтобы удержание приостанавливало только автопрокрутку слайдов, задайте `video.pauseOnHold: false`.
+
+Для `<video controls>` обработку нажатий внутри плеера выполняет браузер. Используйте видео без `controls`, если кликами и удержанием по кадру должен управлять Tvist.
 
 ## YouTube / Vimeo iframe
 

@@ -8,7 +8,7 @@ const previousButton = demo.querySelector('[data-story-prev]');
 const nextButton = demo.querySelector('[data-story-next]');
 const status = demo.querySelector('.stories-status');
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-const HOLD_THRESHOLD = 100;
+const HOLD_THRESHOLD = 400;
 const STORY_AUTOPLAY = { delay: 2800, pauseOnHover: false, pauseOnFocus: false, waitForVideo: false };
 let activeGroup = 0;
 let transitioning = false;
@@ -129,7 +129,12 @@ const innerSliders = innerRoots.map((root, groupIndex) => new TvistV1(root, {
   },
 }));
 
-groupSlider.on('slideChangeStart', () => {
+groupSlider.on('slideChangeStart', nextGroup => {
+  const outgoing = innerSliders[activeGroup];
+  if (nextGroup > activeGroup && outgoing.realIndex === outgoing.slides.length - 1) {
+    renderProgress(activeGroup, outgoing.realIndex, 1);
+  }
+
   transitioning = true;
   tap = null;
   holding = false;

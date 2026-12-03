@@ -18,6 +18,7 @@ import {
   TVIST_DOM_EVENTS,
 } from '../../core/constants';
 import type { TvistRuntime as Tvist } from '../../core/runtime';
+import type { MarqueeModule } from '../marquee/MarqueeModule';
 import type { TvistOptions, TvistLongPressDomEventDetail } from '../../core/types';
 
 const RUBBERBAND_FRICTION = 5;
@@ -393,7 +394,7 @@ export function createDragModule(tvist: Tvist, options: TvistOptions): DragModul
     if (!target) return;
     const nearestBlock = target.closest?.(`.${TVIST_CLASSES.block}`);
     if (nearestBlock && nearestBlock !== tvist.__tvistInternal_root) return;
-    if (target.closest(SLIDER_CONTROL_SELECTOR) || local_isFocusableElement(target)) return;
+    if (local_isInteractionControl(target)) return;
     if (local_holdConfig.exclude && target.closest(local_holdConfig.exclude)) return;
     const point = local_getPointerPosition(e);
     if (!point) return;
@@ -405,8 +406,8 @@ export function createDragModule(tvist: Tvist, options: TvistOptions): DragModul
     local_holdStartY = point.y;
     local_holdPointerType = local_getPointerType(e);
     local_holdPointerId = 'pointerId' in e ? e.pointerId : null;
-    local_holdCaptureTarget =
-      e.currentTarget instanceof HTMLElement ? e.currentTarget : local_holdRoot;
+    // Короткое нажатие по кадру должно доставить click самому видео.
+    local_holdCaptureTarget = target instanceof HTMLVideoElement ? target : local_holdRoot;
     if (
       local_holdPointerId !== null &&
       local_holdCaptureTarget &&
@@ -566,13 +567,39 @@ export function createDragModule(tvist: Tvist, options: TvistOptions): DragModul
   }
 
   let local_dragPointerId: number | null = null;
+  let local_mouseCaptureTarget: Element | null = null;
+
+  function local_captureMouse(event: TouchEvent | MouseEvent | PointerEvent, target: Element): void {
+    if (!('pointerId' in event) || event.pointerType !== 'mouse' || !event.isTrusted) return;
+    if (!target.setPointerCapture) return;
+
+    target.setPointerCapture(event.pointerId);
+    local_mouseCaptureTarget = target;
+  }
+
+  function local_releaseDragPointer(): void {
+    if (
+      local_dragPointerId !== null &&
+      local_mouseCaptureTarget?.hasPointerCapture(local_dragPointerId)
+    ) {
+      local_mouseCaptureTarget.releasePointerCapture(local_dragPointerId);
+    }
+
+    local_mouseCaptureTarget = null;
+    local_dragPointerId = null;
+  }
+
+  function local_releaseMarqueeDrag(): void {
+    const marquee = tvist.__tvistInternal_getModule<MarqueeModule>('marquee');
+    marquee?.resume('drag');
+  }
 
   function local_cancelDrag(snap = false): void {
     const wasDragging = local_isDragging;
     const wasMoving = wasDragging || local_animationId !== null || local_wasAnimating;
     local_isDragging = false;
     local_isPotentialDrag = false;
-    local_dragPointerId = null;
+    local_releaseDragPointer();
     local_wasAnimating = false;
     local_animationTarget = null;
     local_manageDocumentEvents('remove');
@@ -589,6 +616,7 @@ export function createDragModule(tvist: Tvist, options: TvistOptions): DragModul
           true
         );
     }
+    local_releaseMarqueeDrag();
     local_lastDragEvent = null;
   }
 
@@ -602,7 +630,7 @@ export function createDragModule(tvist: Tvist, options: TvistOptions): DragModul
     const nearestBlock = target?.closest?.(`.${TVIST_CLASSES.block}`);
     if (nearestBlock && nearestBlock !== tvist.__tvistInternal_root) return;
     // Нажатие на стрелку или её SVG не должно останавливать переход как начало drag.
-    if (target.closest(SLIDER_CONTROL_SELECTOR) || local_isFocusableElement(target)) return;
+    if (local_isInteractionControl(target)) return;
     const point = local_getPointerPosition(e);
     if (!point) return;
     const track = tvist.__tvistInternal_track;
@@ -614,16 +642,17 @@ export function createDragModule(tvist: Tvist, options: TvistOptions): DragModul
     local_lastDragEvent = e;
     local_isPotentialDrag = true;
     local_dragPointerId = 'pointerId' in e ? e.pointerId : null;
+    // До порога drag исходный элемент остаётся получателем обычного клика.
+    local_captureMouse(e, target);
+
     local_startX = point.x;
     local_startY = point.y;
     local_currentX = point.x;
     local_currentY = point.y;
     local_startIndex = tvist.__tvistInternal_engine.__tvistInternal_index.get();
     tvist.__tvistInternal_allowClick = true;
-    const marqueeModule = tvist.__tvistInternal_getModule('marquee') as {
-      pause?: () => void;
-    };
-    marqueeModule?.pause?.();
+    const marquee = tvist.__tvistInternal_getModule<MarqueeModule>('marquee');
+    marquee?.pause('drag');
     local_startPosition = tvist.__tvistInternal_engine.__tvistInternal_location.get();
     local_baseEvent = null;
     local_prevBaseEvent = null;
@@ -712,6 +741,9 @@ export function createDragModule(tvist: Tvist, options: TvistOptions): DragModul
       : 90 - touchAngle > local_TOUCH_ANGLE;
     if (isScrolling) {
       local_isPotentialDrag = false;
+      local_releaseDragPointer();
+      local_manageDocumentEvents('remove');
+      local_releaseMarqueeDrag();
       local_wasAnimating = false;
       local_animationTarget = null;
       return false;
@@ -719,6 +751,9 @@ export function createDragModule(tvist: Tvist, options: TvistOptions): DragModul
     if (local_holdConfig?.cancelOnDrag !== false) {
       local_finishHold();
     }
+
+    // Корень сохраняет захват при перестановке слайдов и переходе курсора в соседний iframe.
+    if (!local_holdCaptureTarget) local_captureMouse(e, tvist.__tvistInternal_root);
     local_isDragging = true;
     tvist.__tvistInternal_allowClick = false;
     local_stopMomentum();
@@ -798,7 +833,7 @@ export function createDragModule(tvist: Tvist, options: TvistOptions): DragModul
     if (!local_isPotentialDrag && !local_isDragging) return;
     const wasDragging = local_isDragging;
     local_isPotentialDrag = false;
-    local_dragPointerId = null;
+    local_releaseDragPointer();
     if (local_isDragging) {
       local_isDragging = false;
       tvist.__tvistInternal_root.classList.remove(TVIST_CLASSES.dragging);
@@ -829,12 +864,7 @@ export function createDragModule(tvist: Tvist, options: TvistOptions): DragModul
     } else if (!wasDragging && local_wasAnimating && local_animationTarget !== null) {
       tvist.__tvistInternal_scrollTo(local_animationTarget, false);
     }
-    if (!wasDragging) {
-      const mq = tvist.__tvistInternal_getModule('marquee') as {
-        resume?: () => void;
-      };
-      mq?.resume?.();
-    }
+    local_releaseMarqueeDrag();
     local_wasAnimating = false;
     local_animationTarget = null;
     local_manageDocumentEvents('remove');
@@ -853,7 +883,9 @@ export function createDragModule(tvist: Tvist, options: TvistOptions): DragModul
     return null;
   }
 
-  function local_isFocusableElement(element: HTMLElement): boolean {
+  function local_isInteractionControl(element: HTMLElement): boolean {
+    if (element.closest(SLIDER_CONTROL_SELECTOR) || element.closest('video[controls]')) return true;
+
     const focusableSelectors = options.focusableElements ?? 'input, textarea, select, [tabindex]';
     return element.matches(focusableSelectors);
   }

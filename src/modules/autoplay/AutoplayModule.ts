@@ -160,6 +160,7 @@ export function createAutoplayModule(tvist: Tvist, options: TvistOptions): Autop
   let local_videoProgressHandler: ((data: { progress: number; index: number }) => void) | undefined;
   /** Переход был инициирован autoplay (next() из таймера или videoEnded). Не сбрасываем таймер на slideChangeEnd. */
   let local_transitionByAutoplay = false;
+  let local_requestingNext = false;
   /** Таймаут для сброса transitionByAutoplay, если next() не привёл к переходу (например, слайдер на границе). */
   let local_clearTransitionByAutoplayTimeout: number | null = null;
   /** Проверка, что autoplay next() реально привёл к смене слайда. */
@@ -321,6 +322,16 @@ export function createAutoplayModule(tvist: Tvist, options: TvistOptions): Autop
       local_resume();
     }
   }
+  function local_requestNext(): void {
+    local_transitionByAutoplay = true;
+    local_requestingNext = true;
+    try {
+      tvist.__tvistInternal_next();
+    } finally {
+      local_requestingNext = false;
+    }
+  }
+
   /**
    * Настройка событий
    */
@@ -384,6 +395,18 @@ export function createAutoplayModule(tvist: Tvist, options: TvistOptions): Autop
       ) {
         local_resume();
       }
+    });
+    base.__tvistInternal_on('slideChangeStart', () => {
+      if (local_requestingNext || local_stopped) return;
+
+      // До конца ручного перехода новый слайд не должен получать тики предыдущего.
+      local_transitionByAutoplay = false;
+      local_clearTransitionByAutoplayFallback();
+      local_clearBoundaryCheckTimeout();
+      local_cancelTimer();
+      local_stopProgressTracking();
+      local_timeLeft = null;
+      local_progressStartOffset = 0;
     });
     // При смене слайда:
     // - при ручной навигации (стрелки, пагинация и т.д.) сбрасываем таймер,
@@ -518,8 +541,7 @@ export function createAutoplayModule(tvist: Tvist, options: TvistOptions): Autop
       local_waitingForVideo = false;
       // Запоминаем индекс до навигации
       const indexBefore = tvist.__tvistInternal_activeIndex;
-      local_transitionByAutoplay = true;
-      tvist.__tvistInternal_next();
+      local_requestNext();
       // Проверяем, изменился ли индекс (произошла ли навигация)
       // Если индекс не изменился (граница без loop), сбрасываем флаг немедленно
       if (tvist.__tvistInternal_activeIndex === indexBefore) {
@@ -701,15 +723,14 @@ export function createAutoplayModule(tvist: Tvist, options: TvistOptions): Autop
         local_stopProgressTracking();
         // Запоминаем индекс до навигации
         const indexBefore = tvist.__tvistInternal_activeIndex;
-        const slidesPerPage = options.perPage ?? 1;
-        const endIndex = Math.max(0, tvist.__tvistInternal_slides.length - slidesPerPage);
         const loopEnabled =
           options.loop === true ||
           (typeof options.loop === 'object' && options.loop.enabled !== false);
-        const boundaryAttempt = !loopEnabled && !options.rewind && indexBefore >= endIndex;
-        local_transitionByAutoplay = true;
+        const boundaryAttempt = !loopEnabled && !options.rewind && !tvist.__tvistInternal_canScrollNext;
         local_lastAutoplayNextAt = performance.now();
-        tvist.__tvistInternal_next();
+        local_requestNext();
+        if (!local_config || local_stopped) return;
+
         // На заведомой границе (без loop/rewind) next() не изменит индекс.
         // Флаг нужно сбросить сразу, иначе ручная навигация попадёт в false-positive "autoplay".
         if (boundaryAttempt) {
@@ -718,18 +739,10 @@ export function createAutoplayModule(tvist: Tvist, options: TvistOptions): Autop
         } else {
           local_scheduleTransitionByAutoplayFallback();
         }
-        // Продолжаем autoplay цикл рекурсивно сразу после попытки перехода.
-        // В не-loop режиме при delay < speed продолжаем цикл из slideChangeEnd.
         const speed = options.speed ?? 300;
-        if (!local_config?.waitForVideo) {
-          const loopEnabledDelay =
-            options.loop === true ||
-            (typeof options.loop === 'object' && options.loop.enabled !== false);
-          if (local_config && !loopEnabledDelay && local_config.delay < speed) {
-            // no-op: continue from slideChangeEnd
-          } else {
-            local_run();
-          }
+        const waitForTransitionEnd = !loopEnabled && local_config.delay < speed;
+        if (!boundaryAttempt && !local_config.waitForVideo && !waitForTransitionEnd) {
+          local_run();
         }
         local_clearBoundaryCheckTimeout();
         const boundaryDelay = speed === 0 ? 0 : speed + 20;
@@ -898,8 +911,7 @@ export function createAutoplayModule(tvist: Tvist, options: TvistOptions): Autop
         local_waitingForVideo = false;
         // Запоминаем индекс до навигации
         const indexBefore = tvist.__tvistInternal_activeIndex;
-        local_transitionByAutoplay = true;
-        tvist.__tvistInternal_next();
+        local_requestNext();
         // Проверяем, изменился ли индекс (произошла ли навигация)
         // Если индекс не изменился (граница без loop), сбрасываем флаг немедленно
         if (tvist.__tvistInternal_activeIndex === indexBefore) {

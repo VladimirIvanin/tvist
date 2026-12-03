@@ -7,7 +7,7 @@ import { TVIST_CLASSES } from '../constants';
 import type { TvistRuntime as Tvist } from '../runtime';
 import type { TvistOptions } from '../types';
 import { getOuterWidth, getOuterHeight } from '../../utils/dom';
-import { toCssValue, gapCssForMargin, resolveGapToPixels } from '../../utils/gridGap';
+import { toCssValue, gapCssForMargin, hasTrailingGap, resolveGapToPixels } from '../../utils/gridGap';
 import { resolveCssLengthToPixels } from '../../utils/cssLength';
 import { applyPeek, getPeekValue, getPeekValueFromOptions } from '../../utils/peek';
 import { TVIST_SLIDE_INDEX_ATTR } from '../../utils/slideRealIndex';
@@ -562,10 +562,11 @@ export function createLayout(deps: LayoutContext): Layout {
   function local_applyAndMeasureAutoSize(isDisabled: boolean): void {
     const gapCss = gapCssForMargin(deps.__tvistInternal_options.gap);
     if (!isDisabled) {
-      deps.__tvistInternal_tvist.__tvistInternal_slides.forEach((slide, i) => {
+      const slides = deps.__tvistInternal_tvist.__tvistInternal_slides;
+      slides.forEach((slide, i) => {
         slide.style.marginRight = '';
         slide.style.marginBottom = '';
-        if (gapCss && i !== deps.__tvistInternal_tvist.__tvistInternal_slides.length - 1) {
+        if (gapCss && hasTrailingGap(deps.__tvistInternal_options, i, slides.length)) {
           slide.style[axis.__tvistInternal_margin] = gapCss;
         }
       });
@@ -602,7 +603,8 @@ export function createLayout(deps: LayoutContext): Layout {
         : deps.__tvistInternal_options.fixedHeight
     );
     if (!isDisabled) {
-      deps.__tvistInternal_tvist.__tvistInternal_slides.forEach((slide, i) => {
+      const slides = deps.__tvistInternal_tvist.__tvistInternal_slides;
+      slides.forEach((slide, i) => {
         slide.style.width = '';
         slide.style.height = '';
         slide.style.marginRight = '';
@@ -616,7 +618,7 @@ export function createLayout(deps: LayoutContext): Layout {
         } else if (crossCss) {
           slide.style.height = crossCss;
         }
-        if (gapCss && i !== deps.__tvistInternal_tvist.__tvistInternal_slides.length - 1) {
+        if (gapCss && hasTrailingGap(deps.__tvistInternal_options, i, slides.length)) {
           slide.style[axis.__tvistInternal_margin] = gapCss;
         }
       });
