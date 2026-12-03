@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import demos from '../docs/site/demos.json' with { type: 'json' }
+import { DEFAULT_TRANSITION_SPEED } from '../src/core/constants'
 import type { Tvist, TvistRootElement } from '../src/core/Tvist'
 
 test('старые адреса и все страницы примеров открываются напрямую', async ({ page }) => {
@@ -343,7 +344,7 @@ test('числовой контрол поддерживает дроби, кл�
 
   await page.locator('.builder-group > summary', { hasText: 'Движение' }).click()
   await page.getByRole('button', { name: 'Скорость, мс: увеличить' }).click()
-  await expect(page.locator('#builder-code-output')).toContainText('"speed": 350')
+  await expect(page.locator('#builder-code-output')).toContainText(`"speed": ${DEFAULT_TRANSITION_SPEED + 50}`)
   const dragSpeed = page.locator('[data-path="dragSpeed"]')
   await dragSpeed.fill('1,2')
   await dragSpeed.press('ArrowUp')
