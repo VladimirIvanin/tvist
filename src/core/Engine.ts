@@ -81,7 +81,7 @@ export interface Engine {
    * Переход к слайду
    * @param index - индекс целевого слайда
    * @param instant - мгновенный переход без анимации
-   * @param afterDragSnap - snap после отпускания при drag (длительность = speed, easing easeOutCubic)
+   * @param afterDragSnap - переход к слайду после отпускания при drag
    */
   __tvistInternal_scrollTo(index: number, instant?: boolean, afterDragSnap?: boolean): void;
   /** Запускает чтение позиции только пока промежуточные значения кому-то нужны. */

@@ -653,7 +653,6 @@ export function createDragModule(tvist: Tvist, options: TvistOptions): DragModul
     tvist.__tvistInternal_allowClick = true;
     const marquee = tvist.__tvistInternal_getModule<MarqueeModule>('marquee');
     marquee?.pause('drag');
-    local_startPosition = tvist.__tvistInternal_engine.__tvistInternal_location.get();
     local_baseEvent = null;
     local_prevBaseEvent = null;
     local_lastMoveTime = 0;
@@ -664,6 +663,7 @@ export function createDragModule(tvist: Tvist, options: TvistOptions): DragModul
 
     local_stopMomentum();
     tvist.__tvistInternal_engine.__tvistInternal_animator.stop();
+    local_startPosition = tvist.__tvistInternal_engine.__tvistInternal_location.get();
     local_manageDocumentEvents('add');
   };
 
@@ -807,11 +807,15 @@ export function createDragModule(tvist: Tvist, options: TvistOptions): DragModul
       return newPosition;
     }
     if (tvist.__tvistInternal_engine.__tvistInternal_isCenterMode() && !read_isLoopEnabled()) {
-      const basePosition =
-        -tvist.__tvistInternal_engine.__tvistInternal_getSlidePosition(local_startIndex);
-      const centerOffset =
-        tvist.__tvistInternal_engine.__tvistInternal_getCenterOffset(local_startIndex);
-      let newPosition = basePosition + centerOffset + distance;
+      const engine = tvist.__tvistInternal_engine;
+      let basePosition = local_startPosition;
+      if (!local_wasAnimating) {
+        const slidePosition = engine.__tvistInternal_getSlidePosition(local_startIndex);
+        const centerOffset = engine.__tvistInternal_getCenterOffset(local_startIndex);
+        basePosition = centerOffset - slidePosition;
+      }
+
+      let newPosition = basePosition + distance;
       if (tvist.__tvistInternal_engine.__tvistInternal_isCenterFocus()) {
         newPosition = tvist.__tvistInternal_engine.__tvistInternal_clampCenterPosition(newPosition);
       }

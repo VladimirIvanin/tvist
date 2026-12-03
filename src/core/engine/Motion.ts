@@ -18,6 +18,29 @@ import {
   findDomIndexByRealIndex,
   findDomIndexByRealIndexForTransition,
 } from '../../utils/slideRealIndex';
+
+const DRAG_SNAP_BEZIER = [0.42, 0.65, 0.27, 0.99] as const;
+
+function cubicBezierCoordinate(t: number, firstControl: number, secondControl: number): number {
+  const remaining = 1 - t;
+  return 3 * remaining * t * (remaining * firstControl + t * secondControl) + t * t * t;
+}
+
+function dragSnapEasing(progress: number): number {
+  if (progress <= 0 || progress >= 1) return progress;
+
+  const [x1, y1, x2, y2] = DRAG_SNAP_BEZIER;
+  let lower = 0;
+  let upper = 1;
+  // CSS принимает время по оси X, поэтому сначала находим параметр кривой.
+  for (let i = 0; i < 16; i++) {
+    const t = (lower + upper) / 2;
+    if (cubicBezierCoordinate(t, x1, x2) < progress) lower = t;
+    else upper = t;
+  }
+  return cubicBezierCoordinate((lower + upper) / 2, y1, y2);
+}
+
 interface MotionContext {
   __tvistInternal_animator: Animator;
   __tvistInternal_getEndIndex: () => number;
@@ -81,7 +104,7 @@ export function createMotion(deps: MotionContext): Motion {
    * Переход к слайду
    * @param index - индекс целевого слайда
    * @param instant - мгновенный переход без анимации
-   * @param afterDragSnap - snap после отпускания при drag (длительность = speed, easing easeOutCubic)
+   * @param afterDragSnap - переход к слайду после отпускания при drag
    */
   function local_scrollTo(index: number, instant = false, afterDragSnap = false): void {
     deps.__tvistInternal_animator.stop();
@@ -236,7 +259,9 @@ export function createMotion(deps: MotionContext): Motion {
     token: number
   ): void {
     deps.__tvistInternal_target.set(targetPosition);
-    const defaultSpeed = deps.__tvistInternal_options.speed ?? 300;
+    const options = deps.__tvistInternal_options;
+    const isSlideEffect = (options.effect ?? 'slide') === 'slide';
+    const defaultSpeed = options.speed ?? 300;
     if (ctx.indexChanged) {
       deps.__tvistInternal_tvist.__tvistInternal_emit('transitionStart', ctx.eventIndex);
       deps.__tvistInternal_tvist.__tvistInternal_emit('slideChangeStart', ctx.eventIndex, {
@@ -256,12 +281,11 @@ export function createMotion(deps: MotionContext): Motion {
       ctx.indexChanged &&
       ((ctx.requestedIndex > endIndex && ctx.normalizedIndex === 0) ||
         (ctx.requestedIndex < 0 && ctx.normalizedIndex === endIndex));
-    if (afterDragSnap && !isRewind) {
-      duration = deps.__tvistInternal_options.speed ?? 300;
+    if (afterDragSnap && !isRewind && isSlideEffect && options.drag !== 'free') {
+      duration = deps.__tvistInternal_tvist.__tvistInternal_dragSnapDuration;
+      easingFn = dragSnapEasing;
+    } else if (afterDragSnap && !isRewind) {
       easingFn = easings.easeOutCubic;
-    } else if (isRewind) {
-      duration = deps.__tvistInternal_options.speed ?? 300;
-      easingFn = easings.easeOutQuad;
     }
     const complete = () => {
       if (token !== local_transitionToken) return;
@@ -280,7 +304,7 @@ export function createMotion(deps: MotionContext): Motion {
       deferredStep?.();
     };
     if (needsAnimation && duration > 0) {
-      if ((deps.__tvistInternal_options.effect ?? 'slide') === 'slide') {
+      if (isSlideEffect) {
         local_startCssTransition(
           currentLocation,
           targetPosition,
@@ -338,10 +362,14 @@ export function createMotion(deps: MotionContext): Motion {
     deps.__tvistInternal_location.setReader(
       () => from + (to - from) * easing(Math.min((performance.now() - start) / duration, 1))
     );
-    const bezier =
-      easing === easings.easeOutCubic
-        ? 'cubic-bezier(0.333333, 1, 0.666667, 1)'
-        : 'cubic-bezier(0.333333, 0.666667, 0.666667, 1)';
+    let bezier: string;
+    if (easing === easings.easeOutCubic) {
+      bezier = 'cubic-bezier(0.333333, 1, 0.666667, 1)';
+    } else if (easing === dragSnapEasing) {
+      bezier = `cubic-bezier(${DRAG_SNAP_BEZIER.join(', ')})`;
+    } else {
+      bezier = 'cubic-bezier(0.333333, 0.666667, 0.666667, 1)';
+    }
     container.style.transition = `transform ${duration}ms ${bezier}`;
     local_writeTransform(to);
     const finish = () => {

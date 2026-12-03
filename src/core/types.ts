@@ -467,8 +467,8 @@ export interface TvistOptions {
   peekTrim?: boolean;
 
   /**
-   * Скорость анимации перехода в миллисекундах
-   * @default 300
+   * Длительность перехода в миллисекундах.
+   * @default 300 мс, 400 мс для доводки после обычного свайпа с эффектом slide
    */
   speed?: number;
 

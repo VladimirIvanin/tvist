@@ -1,12 +1,33 @@
 import Tvist from '../src/index'
 import Splide from '@splidejs/splide'
-import '@splidejs/splide/css/core'
+import '@splidejs/splide/dist/css/splide-core.min.css'
 
-new Tvist('#compareTvist', { perPage: 1, gap: 0, speed: 300, loop: true, drag: true })
+const comparisonTvist = new Tvist('#compareTvist', {
+  perPage: 1,
+  center: true,
+  peek: 250,
+  gap: 80,
+  breakpoints: { 766: { peek: 50, gap: 32 } },
+})
 
-new Splide('#compareSplide', {
-  type: 'loop', perPage: 1, gap: 0, speed: 300, drag: true, arrows: false, pagination: false,
+const comparisonSplide = new Splide('#compareSplide', {
+  type: 'slide',
+  perPage: 1,
+  perMove: 1,
+  focus: 'center',
+  padding: { left: 250, right: 250 },
+  gap: 80,
+  arrows: false,
+  pagination: false,
+  breakpoints: { 766: { padding: { left: 50, right: 50 }, gap: 32 } },
 }).mount()
+
+const comparisonSlowdown = document.querySelector<HTMLSelectElement>('#comparison-slowdown')!
+comparisonSlowdown.addEventListener('change', () => {
+  const slowdown = Number(comparisonSlowdown.value)
+  comparisonTvist.updateOptions({ speed: slowdown === 1 ? undefined : 400 * slowdown })
+  comparisonSplide.options = { speed: 400 * slowdown }
+})
 
 // Слайдер 1: Autoplay + Visibility
 const slider1 = new Tvist('#slider1', {
